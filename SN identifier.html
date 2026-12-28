@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RMA S/N Locator & Inventory Explorer · Juniper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --surface:  rgba(255, 255, 255, 0.70);
+  --surface-hover: rgba(255, 255, 255, 0.85);
+  --border:   rgba(255, 255, 255, 0.6);
+  --border2:  rgba(255, 255, 255, 1);
+  --ink:      #0F172A;
+  --ink2:     #334155;
+  --muted:    #475569;
+  --faint:    #64748B;
+  --purple:   #9333EA; 
+  --purple-lt:rgba(147, 51, 234, 0.08);
+  --green:    #059669;
+  --amber:    #F59E0B;
+  --red:      #EF4444;
+  --sh-glass: 0 8px 32px 0 rgba(147, 51, 234, 0.05);
+  --sh-md:    0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.02);
+  --r: 12px;
+  --r2: 24px;
+  --sans:  'Outfit', sans-serif;
+  --mono:  'JetBrains Mono', monospace;
+  --ease: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html { scroll-behavior:smooth; }
+
+body {
+  background-color: #fdf4ff; 
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  position: relative;
+  padding-bottom: 100px;
+}
+
+/* ── Animated Flowing Liquid Background ── */
+.bg-mesh {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden;
+  background: linear-gradient(135deg, #fdf4ff 0%, #f3e8ff 50%, #fae8ff 100%);
+  background-size: 200% 200%; animation: bgGradientFlow 15s ease infinite; pointer-events: none;
+}
+@keyframes bgGradientFlow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+.flow-wave { position: absolute; filter: blur(80px); opacity: 0.5; border-radius: 50%; animation: flowWaveAnim 25s infinite alternate ease-in-out; }
+.wave-1 { width: 120vw; height: 70vh; background: #f5d0fe; top: -20vh; left: -10vw; transform-origin: center; }
+.wave-2 { width: 90vw; height: 90vh; background: #d8b4fe; bottom: -20vh; right: -20vw; animation-delay: -7s; animation-duration: 30s; }
+.wave-3 { width: 100vw; height: 60vh; background: #e9d5ff; top: 30vh; left: -20vw; animation-delay: -3s; animation-duration: 20s; }
+@keyframes flowWaveAnim {
+  0% { transform: scale(1) rotate(0deg) translate(0, 0); border-radius: 50%; }
+  33% { transform: scale(1.1) rotate(5deg) translate(3vw, 4vh); border-radius: 40% 60% 50% 50%; }
+  66% { transform: scale(0.95) rotate(-5deg) translate(-2vw, 8vh); border-radius: 60% 40% 60% 40%; }
+  100% { transform: scale(1.05) rotate(3deg) translate(0, -3vh); border-radius: 50%; }
+}
+
+/* ── Premium Cinematic Transition ── */
+#page-transition {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+  z-index: 999999; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.pt-panel {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  transform: translateY(100%); will-change: transform;
+}
+.pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+.pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+.pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+
+.pt-logo {
+   position: relative; z-index: 10;
+   display: flex; align-items: center; gap: 16px;
+   font-family: var(--sans); font-size: 48px; font-weight: 800; color: #fff;
+   letter-spacing: 0.15em; text-transform: uppercase;
+   opacity: 0; transform: scale(0.9);
+   transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pt-logo em { color: transparent; font-style: normal; background: linear-gradient(135deg, #e9d5ff, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(168, 85, 247, 0.4); }
+
+#page-transition.is-loading { pointer-events: all; }
+#page-transition.is-loading .pt-panel { transform: translateY(0); transition: none; }
+#page-transition.is-loading .pt-logo { opacity: 1; transform: scale(1); transition: none; }
+
+#page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-loaded .pt-logo { opacity: 0; transform: scale(1.1); transition: opacity 0.3s ease, transform 0.4s ease; }
+
+#page-transition.is-leaving { pointer-events: all; }
+#page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-leaving .pt-logo { opacity: 1; transform: scale(1); transition: opacity 0.3s ease 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s; }
+
+/* ── Cortex Core Navigation Button ── */
+.cortex-back-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--surface-solid, #fff); padding: 8px 16px; border-radius: 100px;
+  border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  color: var(--ink); text-decoration: none; font-family: var(--sans, 'Outfit', sans-serif); font-weight: 700; font-size: 14px;
+  cursor: pointer; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0;
+}
+.cortex-back-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(147, 51, 234, 0.2); color: var(--purple); border-color: var(--purple); }
+
+/* ── Header ─────────────────────────────── */
+header {
+  position: sticky; top:0; z-index:100;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  border-bottom: 1px solid var(--border); box-shadow: var(--sh-glass);
+}
+.hdr { max-width:1440px; margin:0 auto; padding: 0 40px; height:80px; display:flex; align-items:center; gap:24px; }
+.hdr-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); display: flex; align-items: center; gap: 10px; }
+.hdr-title em { color: var(--purple); font-style:normal; font-weight: 400; }
+.hdr-sep { width:1px; height:30px; background:var(--faint); opacity: 0.2; flex-shrink:0; }
+.hdr-sub { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
+.hdr-pill { margin-left:auto; font-size:11px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color: #fff; background: linear-gradient(135deg, #A855F7, #7E22CE); padding: 8px 18px; border-radius:100px; box-shadow: 0 4px 15px rgba(168, 85, 247, 0.3); }
+
+/* ── Main Layout ───────────────────────────────── */
+main { max-width:1440px; margin: 40px auto; padding: 0 40px; display: grid; grid-template-columns: 380px 1fr; gap: 32px; align-items: start; }
+
+.glass-panel {
+  background: var(--surface); backdrop-filter: blur(24px) saturate(1.2); -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid var(--border); box-shadow: var(--sh-glass); border-radius: var(--r2); padding: 32px;
+}
+
+.sidebar { padding: 24px; display: flex; flex-direction: column; gap: 20px;}
+
+/* -- Role Selector Styles -- */
+.role-selector { background: rgba(255,255,255,0.6); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; }
+.role-title { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--faint); letter-spacing: 0.08em; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;}
+.role-buttons { display: flex; gap: 8px; }
+.role-btn { flex: 1; padding: 10px 0; border: 1px solid var(--border); background: #fff; border-radius: 8px; cursor: pointer; font-family: var(--mono); font-weight: 600; font-size: 13px; color: var(--muted); transition: all 0.2s ease; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+.role-btn:hover { border-color: var(--purple); color: var(--purple); }
+.role-btn.active { background: var(--purple); color: #fff; border-color: var(--purple); box-shadow: 0 4px 12px rgba(147, 51, 234, 0.3); transform: translateY(-1px); }
+
+.search-box { width: 100%; padding: 14px 20px; border-radius: var(--r); border: 1px solid var(--border); background: rgba(255,255,255,0.8); font-family: var(--sans); font-size: 14px; outline: none; transition: all var(--ease); box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); }
+.search-box:focus { border-color: var(--purple); box-shadow: 0 0 0 4px var(--purple-lt); }
+
+.accordion { margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--r); background: rgba(255,255,255,0.5); overflow: hidden; transition: all var(--ease); }
+.accordion.open { background: rgba(255,255,255,0.9); box-shadow: var(--sh-md); border-color: rgba(168, 85, 247, 0.3); }
+.acc-header { padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: 600; font-size: 15px; color: var(--ink); user-select: none; }
+.acc-icon { position: relative; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+.acc-icon::before, .acc-icon::after { content: ''; position: absolute; background: var(--muted); border-radius: 2px; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+.acc-icon::before { width: 14px; height: 2px; }
+.acc-icon::after { height: 14px; width: 2px; }
+.accordion.open .acc-icon::after { transform: rotate(90deg) scale(0); }
+.accordion.open .acc-header { color: var(--purple); }
+.accordion.open .acc-icon::before { background: var(--purple); }
+
+.acc-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+.accordion.open .acc-content { grid-template-rows: 1fr; }
+.acc-content-inner { overflow: hidden; padding-bottom: 8px; }
+.subcat-title { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--faint); letter-spacing: 0.08em; padding: 12px 20px 6px 20px; display: flex; align-items: center; gap: 6px; }
+.subcat-title::after { content: ''; flex-grow: 1; height: 1px; background: rgba(147, 51, 234, 0.1); }
+.device-list { list-style: none; padding: 0 12px; margin: 0; }
+.device-list li { padding: 8px 16px; margin-bottom: 2px; border-radius: 8px; cursor: pointer; font-family: var(--mono); font-size: 13px; color: var(--ink2); transition: all 0.2s ease; display: flex; justify-content: space-between; align-items: center; }
+.device-list li:hover { background: var(--purple-lt); color: var(--purple); transform: translateX(4px); }
+.device-list li.active { background: var(--purple); color: #fff; font-weight: 500; box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3); }
+
+.details-empty { text-align: center; color: var(--muted); padding: 60px 20px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.details-empty svg { width: 48px; height: 48px; color: var(--faint); opacity: 0.5; }
+
+.details-content { display: none; animation: fadeUp 0.4s var(--ease) forwards; position: relative; }
+.details-header { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start;}
+.device-title { font-size: 28px; font-weight: 700; color: var(--ink); margin-bottom: 8px; display: flex; align-items: center; gap: 12px;}
+
+/* -- Authorization Badges -- */
+.auth-badges { display: flex; gap: 6px; }
+.auth-badge { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; border: 1px solid; opacity: 0.4; background: transparent; color: var(--muted); border-color: var(--border);}
+.auth-badge.authorized { opacity: 1; background: rgba(16, 185, 129, 0.1); color: var(--green); border-color: rgba(16, 185, 129, 0.3); }
+.auth-badge.unauthorized { opacity: 1; background: rgba(239, 68, 68, 0.1); color: var(--red); border-color: rgba(239, 68, 68, 0.3); text-decoration: line-through;}
+
+.device-badge { font-size: 11px; padding: 4px 10px; background: rgba(16, 185, 129, 0.1); color: var(--green); border-radius: 100px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border: 1px solid rgba(16, 185, 129, 0.2);}
+.device-badge.evo-badge { background: rgba(147, 51, 234, 0.1); color: var(--purple); border-color: rgba(147, 51, 234, 0.2); }
+
+/* -- The Lock Overlay -- */
+.auth-lock-overlay { display: none; position: absolute; top: 90px; left: 0; width: 100%; height: calc(100% - 90px); background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: var(--r); z-index: 10; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; border: 1px solid rgba(239, 68, 68, 0.2); box-shadow: 0 20px 40px -10px rgba(239, 68, 68, 0.1); animation: fadeUp 0.4s var(--ease) forwards; }
+.auth-lock-overlay svg { width: 48px; height: 48px; color: var(--red); margin-bottom: 16px; }
+.auth-lock-overlay h3 { font-size: 20px; color: var(--ink); margin-bottom: 8px; }
+.auth-lock-overlay p { color: var(--muted); font-size: 15px; max-width: 400px;}
+.auth-lock-overlay span.req-level { display: inline-block; margin-top: 16px; background: var(--red); color: white; padding: 6px 16px; border-radius: 100px; font-weight: 600; font-size: 12px; letter-spacing: 0.05em;}
+
+.secure-content { transition: filter 0.3s ease; }
+.secure-content.locked { filter: blur(6px) grayscale(50%); pointer-events: none; user-select: none; }
+
+.instruction-box { background: #fff; border-radius: 12px; padding: 20px 24px; border-left: 4px solid var(--purple); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); font-size: 16px; color: var(--ink2); margin-bottom: 24px; line-height: 1.5; }
+.instruction-box strong { color: var(--purple); font-weight: 700; font-family: var(--mono); padding: 2px 6px; background: var(--purple-lt); border-radius: 4px;}
+
+.terminal { background: #0F172A; border-radius: 16px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.05); }
+.term-header { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.term-dot { width: 12px; height: 12px; border-radius: 50%; }
+.term-dot.r { background: #EF4444; } .term-dot.y { background: #F59E0B; } .term-dot.g { background: #10B981; }
+.term-cmd { color: #10B981; font-family: var(--mono); font-size: 13px; margin-left: auto; font-weight: 600;}
+.term-cmd .prompt { color: #94A3B8; font-weight: 400; margin-right: 8px;}
+
+/* Absolute Alignment Styles */
+.term-body { font-family: var(--mono); font-size: 13px; color: #E2E8F0; line-height: 1.7; white-space: pre; overflow-x: auto; }
+.hl-target { color: #A855F7; font-weight: 700; text-shadow: 0 0 8px rgba(168,85,247,0.4); background: rgba(147, 51, 234, 0.15); display: block; width: 100%; }
+.hl-sn { background: rgba(16, 185, 129, 0.2); color: #34D399; font-weight: 700; padding: 0px 6px; border-radius: 4px; border: 1px solid rgba(16, 185, 129, 0.4); display: inline-block;}
+.mask-sn { color: #64748B; font-weight: 400; opacity: 0.6; }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<!-- Cortex Core Logo Defs -->
+<svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="rib1" x1="0%" y1="100%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+    <linearGradient id="rib2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+    <linearGradient id="rib3" x1="100%" y1="100%" x2="0%" y2="0%"> <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="c-core" x1="0%" y1="0%" x2="0%" y2="100%"> <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  </defs>
+</svg>
+
+<!-- Cortex Core Cinematic Loader -->
+<div id="page-transition" class="is-loading">
+  <div class="pt-panel pt-panel-3"></div>
+  <div class="pt-panel pt-panel-2"></div>
+  <div class="pt-panel pt-panel-1"></div>
+  <div class="pt-logo">
+      <svg viewBox="0 0 100 100" style="width: 56px; height: 56px; overflow: visible; filter: drop-shadow(0 0 10px rgba(56,189,248,0.5));">
+        <path d="M 11,27.5 L 50,5 L 89,27.5 L 76,35 L 50,20 L 24,35 Z" fill="url(#rib2)"/>
+        <path d="M 89,27.5 L 89,72.5 L 50,95 L 50,80 L 76,65 L 76,35 Z" fill="url(#rib3)"/>
+        <path d="M 50,95 L 11,72.5 L 11,27.5 L 24,35 L 24,65 L 50,80 Z" fill="url(#rib1)"/>
+        <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="#020617" />
+        <path d="M 68,38 L 50,27 L 32,38 L 32,62 L 50,73 L 68,62" fill="none" stroke="url(#c-core)" stroke-width="10" stroke-linejoin="miter" stroke-linecap="square" filter="drop-shadow(0 0 5px rgba(56,189,248,0.8))"/>
+      </svg>
+      Cortex <em>Core</em>
+  </div>
+</div>
+
+<div class="bg-mesh">
+  <div class="flow-wave wave-1"></div>
+  <div class="flow-wave wave-2"></div>
+  <div class="flow-wave wave-3"></div>
+</div>
+
+<header>
+  <div class="hdr">
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <a href="#" onclick="goBackToCore(event)" class="cortex-back-btn" title="Return to Cortex Core">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+      </a>
+      <div class="hdr-sep" style="margin: 0 4px;"></div>
+      
+      <div class="hdr-title">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+        RMA <em>Locator</em>
+      </div>
+    </div>
+    <div class="hdr-sep"></div>
+    <div class="hdr-sub">Chassis S/N Identification & Inventory Tracker</div>
+    <div class="hdr-pill">JTAC Hardware Support</div>
+  </div>
+</header>
+
+<main>
+  <aside class="glass-panel sidebar">
+    
+    <!-- Interactive Role Selector -->
+    <div class="role-selector">
+      <div class="role-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        Current Engineer Role
+      </div>
+      <div class="role-buttons">
+        <button class="role-btn active" onclick="setRole(1)" id="btn-L1">L1</button>
+        <button class="role-btn" onclick="setRole(2)" id="btn-L2">L2</button>
+        <button class="role-btn" onclick="setRole(3)" id="btn-L3">L3</button>
+      </div>
+    </div>
+
+    <input type="text" id="searchInput" class="search-box" placeholder="Search device (e.g. MX204)..." autocomplete="off">
+    <div id="accordion-container"></div>
+  </aside>
+
+  <section class="glass-panel">
+    <div id="empty-state" class="details-empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <h2>Select a Device</h2>
+      <p>Choose a device from the left subcategories to find its proper chassis validation rules and explore all system components.</p>
+    </div>
+
+    <div id="content-state" class="details-content">
+      
+      <!-- Lock Overlay -->
+      <div id="auth-lock" class="auth-lock-overlay">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <h3>Escalation Required</h3>
+        <p>Your current operational role is not authorized to raise RMA tickets for this chassis. Please escalate to the appropriate tier.</p>
+        <span class="req-level" id="lock-req-badge">Requires L3</span>
+      </div>
+
+      <div class="details-header">
+        <div>
+          <div class="device-title">
+            <span id="detail-title">MX204</span>
+          </div>
+          <span id="detail-badge" class="device-badge">Junos OS</span>
+        </div>
+        
+        <!-- Auth Badges -->
+        <div class="auth-badges" id="auth-badges-container">
+           <div class="auth-badge authorized" id="badge-L1">L1</div>
+           <div class="auth-badge authorized" id="badge-L2">L2</div>
+           <div class="auth-badge authorized" id="badge-L3">L3</div>
+        </div>
+      </div>
+
+      <div id="secure-wrapper" class="secure-content">
+        <div id="detail-instruction" class="instruction-box"></div>
+
+        <div class="terminal">
+          <div class="term-header">
+            <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
+            <div class="term-cmd"><span class="prompt">labroot@jtac-router></span>show chassis hardware detail no-forwarding</div>
+          </div>
+          <div class="term-body" id="term-body"></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<script>
+// --- Initialization & Page Transition ---
+window.addEventListener('load', () => { 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.classList.add('is-loaded');
+      pt.classList.remove('is-loading');
+      setTimeout(() => { pt.style.display = 'none'; }, 1000); 
+  }
+});
+
+function goBackToCore(e) { 
+  e.preventDefault(); 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.style.display = 'flex';
+      void pt.offsetWidth;
+      pt.classList.remove('is-loaded');
+      pt.classList.add('is-leaving'); 
+      setTimeout(() => { 
+        if(window.history.length > 1) { window.history.back(); } 
+        else { window.location.href = 'index.html'; }
+      }, 900); 
+  } else {
+      if(window.history.length > 1) { window.history.back(); } 
+      else { window.location.href = 'index.html'; }
+  }
+}
+
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    const pt = document.getElementById('page-transition');
+    if (pt) {
+        pt.style.display = 'flex';
+        pt.classList.remove('is-leaving');
+        pt.classList.add('is-loaded');
+        setTimeout(() => { pt.style.display = 'none'; }, 1000);
+    }
+  }
+});
+
+// --- Global State ---
+let currentRole = 1; // Default to L1
+let currentSelectedDevice = null;
+let currentOS = null;
+
+function setRole(level) {
+  currentRole = level;
+  document.getElementById('btn-L1').classList.remove('active');
+  document.getElementById('btn-L2').classList.remove('active');
+  document.getElementById('btn-L3').classList.remove('active');
+  document.getElementById('btn-L' + level).classList.add('active');
+  
+  if(currentSelectedDevice) {
+    applyAuthorizationLogic(currentSelectedDevice, currentOS);
+  }
+}
+
+// --- RMA Authorization Mapping (Based exactly on user specification) ---
+const rmaAuthorizationMap = {
+  // L1 - Edge/Access/Small Agg
+  "MX5": 1, "MX10": 1, "MX40": 1, "MX80": 1, "MX104": 1, "MX204": 1, "MX10003": 1,
+  "PTX3000": 1, "PTX5000": 1, "PTX1000": 1, "PTX10001": 1, "PTX10001-36MR-EVO": 1, "PTX10002": 1, "PTX10002-36QDD-EVO": 1,
+  "ACX500": 1, "ACX1000": 1, "ACX1100": 1, "ACX2100": 1, "ACX2200": 1, "ACX4000": 1, "ACX5048": 1, "ACX5096": 1, "ACX5448": 1, "ACX6360-OR": 1, "ACX710": 1,
+  
+  // L2 - Mid-range/Aggregation
+  "MX240": 2, "MX10004": 2, "MX10008": 2,
+  "PTX10003-EVO": 2, "PTX10004-EVO": 2, "PTX10008-EVO": 2, "PTX10016": 2, "PTX10016-EVO": 2,
+
+  // L3 - Core/Massive Multi-slot Chassis
+  "MX301": 3, "MX304": 3, "MX480": 3, "MX960": 3, "MX2010": 3, "MX2020": 3,
+  "ACX7020-EVO": 3, "ACX7024-EVO": 3, "ACX7024X-EVO": 3, "ACX7100-32C-EVO": 3, "ACX7100-48L": 3, "ACX7332-EVO": 3, "ACX7348-EVO": 3, "ACX7509-EVO": 3
+};
+
+function getRequiredLevel(deviceName) {
+  return rmaAuthorizationMap[deviceName] || 3; 
+}
+
+// --- Structured Database Categorized by OS Architecture ---
+const architectureDatabase = {
+  "MX-Series": {
+    "Junos OS": ["MX5", "MX10", "MX40", "MX80", "MX104", "MX204", "MX240", "MX301", "MX304", "MX480", "MX960", "MX10003", "MX10004", "MX10008", "MX2010", "MX2020"],
+    "Junos OS Evolved": []
+  },
+  "PTX-Series": {
+    "Junos OS": ["PTX1000", "PTX10001", "PTX10002", "PTX3000", "PTX5000", "PTX10016"],
+    "Junos OS Evolved": ["PTX10001-36MR-EVO", "PTX10002-36QDD-EVO", "PTX10003-EVO", "PTX10004-EVO", "PTX10008-EVO", "PTX10016-EVO"]
+  },
+  "ACX-Series": {
+    "Junos OS": ["ACX500", "ACX1000", "ACX1100", "ACX2100", "ACX2200", "ACX4000", "ACX5048", "ACX5096", "ACX5448", "ACX6360-OR", "ACX710", "ACX7100-48L"],
+    "Junos OS Evolved": ["ACX7020-EVO", "ACX7024-EVO", "ACX7024X-EVO", "ACX7100-32C-EVO", "ACX7332-EVO", "ACX7348-EVO", "ACX7509-EVO"]
+  }
+};
+
+// --- Comprehensive Device Component Records ---
+const componentRecords = {
+  "MX5": { target: "Midplane", raw: `Chassis                                AV098             MX5-T\nMidplane         REV 06   711-061451   CAGM7067          MX5-T\nPEM 0            Rev 06   740-028288   1GA76150214       AC Power Entry Module\nPEM 1            Rev 06   740-028288   1GA76150238       AC Power Entry Module\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    3835 MB  ATP IG eUSB                            Nand Flash 0\n  da1    3835 MB  ATP IG eUSB                            Nand Flash 1\n  da2   15053 MB  Transcend 16GB                         USB Disk\nTFEB 0                    BUILTIN      BUILTIN           Forwarding Engine Processor\n  QXM 0          REV 08   711-028408   CAGD8990          MPC QXM\nFPC 0                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           4x 10GE XFP\n    PIC 0                 BUILTIN      BUILTIN           4x 10GE XFP\nFPC 1                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0          REV 35   750-028392   CAGJ5551          3D 20x 1GE(LAN) SFP\n    PIC 0                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n    PIC 1                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\nFan Tray                                                 Fan Tray` },
+  "MX10": { target: "Midplane", raw: `Chassis                                G4213             MX10-T\nMidplane         REV 08   711-038213   CABD2195          MX10-T\nPEM 0            Rev 05   740-028288   XJ11337           AC Power Entry Module\nPEM 1            Rev 05   740-028288   XJ11338           AC Power Entry Module\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    3820 MB  QYR4000F4                              Nand Flash 0\n  da1    3820 MB  QYR4000F4                              Nand Flash 1\nTFEB 0                    BUILTIN      BUILTIN           Forwarding Engine Processor\nFan Tray                                                 Fan Tray` },
+  "MX40": { target: "Midplane", raw: `Chassis                                T3877             MX40-T\nMidplane         REV 08   711-038211   ABBT4404          MX40-T\nPEM 1\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    3914 MB  ATP IG eUSB SSD                        Nand Flash 0\n  da1    3914 MB  ATP IG eUSB SSD                        Nand Flash 1\n  da2    3812 MB  DT 101 II                              USB Disk\nTFEB 0                    BUILTIN      BUILTIN           Forwarding Engine Processor\n  QXM 0          REV 05   711-028408   ABBW4955          MPC QXM\nFPC 0                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           4x 10GE XFP\n    PIC 0                 BUILTIN      BUILTIN           4x 10GE XFP\nFPC 1                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0          REV 26   750-028392   ABBW7384          3D 20x 1GE(LAN) SFP\n    PIC 0                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n    PIC 1                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\nFan Tray                                                 Fan Tray` },
+  "MX80": { target: "Midplane", raw: `Chassis                                BV629             MX80\nMidplane         REV 08   711-061181   CAMF0765          MX80\nPEM 0            Rev 04   740-028288   VA00550           AC Power Entry Module\nPEM 1            Rev 06   740-028288   1GA76510147       AC Power Entry Module\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    3835 MB  ATP IG eUSB                            Nand Flash 0\n  da1    3835 MB  ATP IG eUSB                            Nand Flash 1\nTFEB 0                    BUILTIN      BUILTIN           Forwarding Engine Processor\n  QXM 0          REV 08   711-028408   CAMC6763          MPC QXM\nFPC 0                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           4x 10GE XFP\n    PIC 0                 BUILTIN      BUILTIN           4x 10GE XFP\nFPC 1                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0          REV 37   750-028392   CALX3101          3D 20x 1GE(LAN) SFP\n    PIC 0                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n      Xcvr 9     REV 01   740-013111   G131213           SFP-T\n    PIC 1                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n  MIC 1          REV 26   750-028392   CAAC5762          3D 20x 1GE(LAN) SFP\nFan Tray` },
+  "MX104": { target: "Midplane", raw: `Chassis                                RC246             MX104\nMidplane         REV 66   750-062050   EBAE8659          MX104\nPEM 0            REV 06   740-045932   1H078480166       DC Power Entry Module\nPEM 1            REV 05   740-045932   1H075230207       DC Power Entry Module\nRouting Engine 0 REV 07   750-053342   CAEK6092          RE-MX-104\n  da0    7671 MB  AF8GSSGH-JP6                           Nand Flash 0\n  usb0 (addr 1)  product 0x0000 0      vendor 0x0000     uhub0\n  usb0 (addr 2)  product 0x2513 9491   vendor 0x0424     uhub1\n  usb0 (addr 3)  product 0xaf01 44801  vendor 0x14af     umass0\nRouting Engine 1 REV 07   750-053342   CAEL5061          RE-MX-104\n  da0    7671 MB  AF8GSSGH-JP6                           Nand Flash 0\n  usb0 (addr 1)  product 0x0000 0      vendor 0x0000     uhub0\n  usb0 (addr 2)  product 0x2513 9491   vendor 0x0424     uhub1\n  usb0 (addr 3)  product 0xaf01 44801  vendor 0x14af     umass0\nAFEB 0                    BUILTIN      BUILTIN           Forwarding Engine Processor\nFPC 0                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0          REV 31   750-028392   CAEG7052          3D 20x 1GE(LAN) SFP\n    PIC 0                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n    PIC 1                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n  MIC 1          REV 26   750-049846   EBAF1052          3D 20x 1GE(LAN)-E,SFP\n    PIC 2                 BUILTIN      BUILTIN           10x 1GE(LAN) -E  SFP\n    PIC 3                 BUILTIN      BUILTIN           10x 1GE(LAN) -E  SFP\nFPC 1                     BUILTIN      BUILTIN           MPC BUILTIN\nFPC 2                     BUILTIN      BUILTIN           MPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           4x 10GE(LAN) SFP+\n    PIC 0                 BUILTIN      BUILTIN           4x 10GE(LAN) SFP+\nFan Tray 0       REV 03   711-049570   CAEN1360          Fan Tray` },
+  "MX204": { target: "CB 0", raw: `Chassis                                BK008             JNP204 [MX204]\nRouting Engine 0  BUILTIN  BUILTIN                       RE-S-1600x8\nCB 0             REV 27   750-069579   CAKN4228          JNP204 [MX204]\nFPC 0                     BUILTIN      BUILTIN           MPC\n  PIC 0                   BUILTIN      BUILTIN           4XQSFP28 PIC\n    Xcvr 0       REV 01   740-058732   1G3CQAA84629Z     QSFP-100GBASE-LR4\n    Xcvr 1       REV 01   740-061409   1G3CQAA7320AX     QSFP-100GBASE-LR4-T2\n    Xcvr 2       REV 01   740-058732   1A1MQAA9200T9     QSFP-100GBASE-LR4\n  PIC 1                   BUILTIN      BUILTIN           8XSFPP PIC\nPEM 0            REV 03   740-070749   1F188120377       JPSU-650W-AC-AO\nPEM 1            REV 03   740-070749   1F188120365       JPSU-650W-AC-AO\nFan Tray 0                                               Fan Tray, Front to Back Airflow - AFO\nFan Tray 1                                               Fan Tray, Front to Back Airflow - AFO\nFan Tray 2                                               Fan Tray, Front to Back Airflow - AFO` },
+  "MX240": { target: "Midplane", raw: `Chassis                                JN11026A3AFC      MX240 Backplane\nMidplane         REV 07   760-021404   TR4989            MX240 Backplane\nFPM Board        REV 03   760-021392   KE4378            Front Panel Display\nPEM 0            Rev 02   740-017343   QCS0805A0BA       DC Power Entry Module\nPEM 3            Rev 02   740-017343   QCS0805A030       DC Power Entry Module\nRouting Engine 0 REV 07   740-013063   1000744175        RE-S-2000\n  ad0     999 MB  SILICONSYSTEMS INC 1GB B809Z56P2V5T0908LJ05 Compact Flash\n  ad2   38154 MB  FUJITSU MHW2040BS    NZ05T8125KGF      Hard Disk\nRouting Engine 1 REV 07   740-013063   1000744162        RE-S-2000\n  ad0     999 MB  SILICONSYSTEMS INC 1GB B809Z56P2V5T0908M204 Compact Flash\n  ad2   38154 MB  FUJITSU MHW2040BS    NZ05T8125KFP      Hard Disk\nCB 0             REV 03   710-021523   KF5464            MX SCB\nCB 1             REV 03   710-021523   KF3617            MX SCB\nFPC 1            REV 10   750-038491   CABK5410          MPCE Type 2 3D\n  CPU            REV 04   711-038484   CABH4486          MPCE PMB 2G\n  MIC 0          REV 24   750-028392   ABBL7346          3D 20x 1GE(LAN) SFP\n    PIC 0                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n    PIC 1                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n  MIC 1          REV 20   750-028380   YZ7256            3D 2x 10GE XFP\n    PIC 2                 BUILTIN      BUILTIN           1x 10GE XFP\n    PIC 3                 BUILTIN      BUILTIN           1x 10GE XFP\nFPC 2            REV 10   750-038491   CABK5425          MPCE Type 2 3D\n  CPU            REV 04   711-038484   CABH4304          MPCE PMB 2G\n  MIC 0          REV 27   750-028392   CABL6278          3D 20x 1GE(LAN) SFP\n    PIC 0                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n    PIC 1                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n  MIC 1          REV 27   750-028392   CABL6170          3D 20x 1GE(LAN) SFP\n    PIC 2                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\n    PIC 3                 BUILTIN      BUILTIN           10x 1GE(LAN) SFP\nFan Tray 0       REV 01   710-030216   CABK1879          Enhanced Fan Tray` },
+  "MX301": { target: "CB 0", raw: `Chassis                                TB630             JNP301 [MX301]\nRouting Engine 0          BUILTIN      BUILTIN           RE 3500 10C 128G\n  vtbd0 13512 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2 12288 MB                                         Virtio Block Disk\n  ada0    512 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      Intel             uhub0\nCB 0             REV 43   750-182793   EBCF8098          Control Board\nFPC 0                     BUILTIN      BUILTIN           FPC-BUILTIN\n  PIC 0                   BUILTIN      BUILTIN           MRATE PIC 4x400G/14x100G/8x50G\n  Mezz           REV 10   711-179260   EBCF2080          JNP301 Wan Mezz Board\n  PFE Board      REV 08   711-178583   EBCF7160          JNP301-LC1600\n  LED Board      REV 04   711-181531   EBCF1705          JNP301 LED Board\nPDB              REV 06   711-179324   EBCF9659          JNP301 PD Board\nPEM 0            REV 06   740-053352   1GD1F394298       JPSU-850W-AC-AFO\nPEM 1            REV 06   740-053352   1GD1F394311       JPSU-850W-AC-AFO\nFan Tray 0       REV 11   750-184478   EBCG0859          JNP301 Fan Tray, Front to Back Airflow\nFan Tray 1       REV 11   750-184478   EBCE4306          JNP301 Fan Tray, Front to Back Airflow\nFan Tray 2       REV 11   750-184478   EBCE3896          JNP301 Fan Tray, Front to Back Airflow\nFan Tray 3       REV 11   750-184478   EBCE4305          JNP301 Fan Tray, Front to Back Airflow\nFan Tray 4       REV 11   750-184478   EBCF4509          JNP301 Fan Tray, Front to Back Airflow\nFan Tray 5       REV 11   750-184478   EBCE3380          JNP301 Fan Tray, Front to Back Airflow` },
+  "MX304": { target: "CB 0", raw: `Chassis                                HV313             JNP304 [MX304]\nRouting Engine 0 REV 22   750-123749   BCGJ8139          RE 2700 8C 128G\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2 12288 MB                                         Virtio Block Disk\n  ada0    512 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nRouting Engine 1 REV 22   750-123749   BCGH5511          RE 2700 8C 128G\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2 12288 MB                                         Virtio Block Disk\n  ada0    512 MB  QEMU                 QM00002           Virtio Block Disk\nCB 0             REV 48   750-123404   BCGJ4847          Control Board\nFPC 0                     BUILTIN      BUILTIN           FPC-BUILTIN\n  CPU            REV 13   750-122877   BCGJ5832          JNP304 PMB\n  PIC 0          REV 35   750-122718   BCGH3435          MRATE LMIC 16x100G/4x400G\n  PIC 1          REV 35   750-122718   BCGH3443          MRATE LMIC 16x100G/4x400G\nPEM 0            REV 02   740-110419   1F27F030874       AC AFO 2200W Power Supply\nPEM 1            REV 02   740-110419   1F27F030396       AC AFO 2200W Power Supply\nFan Tray 0       REV 09   760-126744   BCGH2854          JNP304 Fan Tray, Front to Back Airflow\nFan Tray 1       REV 09   760-126744   BCGH2812          JNP304 Fan Tray, Front to Back Airflow\nFan Tray 2       REV 09   760-126744   BCGH2827          JNP304 Fan Tray, Front to Back Airflow\nSFB 0            REV 14   750-122847   BCGJ7806          Switch Fabric Board\nTIB              REV 09   750-126514   BCGJ2554          Timing Interface Board` },
+  "MX480": { target: "Midplane", raw: `Chassis                                JN127460EAFB      MX480\nMidplane         REV 55   750-047862   JABA3645          Enhanced MX480 Midplane\nFPM Board        REV 08   760-059208   EAAK8755          Front Panel Display\nPEM 0            Rev 02   740-063046   QCS2207U15N       PS 1.4-2.52kW; 90-264V AC in\nPEM 1            Rev 02   740-063046   QCS2207U10K       PS 1.4-2.52kW; 90-264V AC in\nPEM 2            Rev 02   740-063046   QCS2207U14Z       PS 1.4-2.52kW; 90-264V AC in\nPEM 3            Rev 02   740-063046   QCS2149U1DM       PS 1.4-2.52kW; 90-264V AC in\nRouting Engine 1 REV 13   750-072925   EBBP1839          RE-S-2X00x6\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  ada0    511 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nCB 0             REV 02   750-055976   CADT6860          Enhanced MX SCB 2\nCB 1             REV 05   750-055976   CAEZ3002          Enhanced MX SCB 2\nFPC 0            REV 46   750-056519   CALM3735          MPC7E 3D MRATE-12xQSFPP-XGE-XLGE-CGE\n  CPU            REV 21   750-057177   CALK1964          SMPC PMB\n  PIC 0                   BUILTIN      BUILTIN           MRATE-6xQSFPP-XGE-XLGE-CGE\n    Xcvr 2       REV 01   740-061409   1W1CQAA7340YF     QSFP-100GBASE-LR4-T2\n    Xcvr 5       REV 01   740-061409   1W1CQAA7340YJ     QSFP-100GBASE-LR4-T2\n  PIC 1                   BUILTIN      BUILTIN           MRATE-6xQSFPP-XGE-XLGE-CGE\n    Xcvr 2       REV 01   740-061409   1W1CQAA7340YG     QSFP-100GBASE-LR4-T2\n    Xcvr 5       REV 01   740-061409   1W1CQAA7340YH     QSFP-100GBASE-LR4-T2\nFPC 2            REV 36   750-063181   EBBM8410          MPC3E NG PQ & Flex Q\n  CPU            REV 13   711-045719   EBBM0196          RMPC PMB\n  MIC 0          REV 09   750-033307   CAFG6765          10X10GE SFPP\n    PIC 0                 BUILTIN      BUILTIN           10X10GE SFPP\n  MIC 1          REV 16   750-077332   EABB3707          2x 10GE SFPP / 20x 1GE SFP MACsec\n    PIC 2                 BUILTIN      BUILTIN           1x 10GE SFPP / 10x 1GE SFP MACsec\n      Xcvr 0     REV 01   740-140352   1W1CT8A814088     SFP+-10G-LR\n    PIC 3                 BUILTIN      BUILTIN           1x 10GE SFPP / 10x 1GE SFP MACsec\nFan Tray                                                 Enhanced Left Fan Tray` },
+  "MX960": { target: "Midplane", raw: `Chassis                                JN12784BDAFA      MX960\nMidplane         REV 58   750-047849   JABB6630          Enhanced MX960 Backplane\nFPM Board        REV 04   711-058968   EAAM4185          Front Panel Display\nPDM              Rev 01   740-063049   QCS2623508D       Power Distribution Module\nPEM 0            Rev 03   740-063048   QCS2712V076       DC 4.1kW Power Entry Module\nPEM 1            Rev 03   740-063048   QCS2719V07C       DC 4.1kW Power Entry Module\nPEM 2            Rev 03   740-063048   QCS2719V0F4       DC 4.1kW Power Entry Module\nPEM 3            Rev 03   740-063048   QCS2719V0BA       DC 4.1kW Power Entry Module\nRouting Engine 0 REV 08   750-072925   EAAZ2288          RE-S-2X00x6\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2   511 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nRouting Engine 1 REV 08   750-072925   EAAZ2328          RE-S-2X00x6\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2   511 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nCB 0             REV 40   750-070866   EABA5891          Enhanced MX SCB 3\nCB 1             REV 40   750-070866   EABA5415          Enhanced MX SCB 3\nCB 2             REV 40   750-070866   EAAZ6128          Enhanced MX SCB 3\nFPC 0            REV 58   750-056519   CAKD7850          MPC7E 3D MRATE-12xQSFPP-XGE-XLGE-CGE\n  CPU            REV 22   750-057177   CAJN3051          SMPC PMB\n  PIC 0                   BUILTIN      BUILTIN           MRATE-6xQSFPP-XGE-XLGE-CGE\n  PIC 1                   BUILTIN      BUILTIN           MRATE-6xQSFPP-XGE-XLGE-CGE\nFan Tray 0       REV 03   740-057995   JASA2253          Enhanced Fan Tray\nFan Tray 1       REV 03   740-057995   JASA1620          Enhanced Fan Tray` },
+  "MX10003": { target: "Midplane", raw: `Chassis                                JN12707CEJCB      JNP10003 [MX10003]\nMidplane         REV 20   750-074276   CARJ6231          Midplane 2\nRouting Engine 0          BUILTIN      BUILTIN           RE-S-1600x8\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 32768 MB                                         Virtio Block Disk\n  ada0    512 MB  QEMU                 QM00002           Virtio Block Disk\n  ada1    128 MB  QEMU                 QM00004           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nRouting Engine 1          BUILTIN      BUILTIN           RE-S-1600x8\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 32768 MB                                         Virtio Block Disk\n  ada0    512 MB  QEMU                 QM00002           Virtio Block Disk\n  ada1    128 MB  QEMU                 QM00004           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nCB 0             REV 38   750-067071   CARK5648          Control Board\n  Mezz           REV 16   711-066896   CARK4207          Control Mezz Board\nCB 1             REV 38   750-067071   CARG3608          Control Board\n  Mezz           REV 16   711-066896   CARG3567          Control Mezz Board\nFPC 0            REV 28   750-066879   CARM3863          LC2103\n  CPU                     BUILTIN      BUILTIN           SMPC PMB\n  PIC 0                   BUILTIN      BUILTIN           6xQSFPP\n  PIC 1          REV 29   750-068806   CARM6387          MIC1\nPEM 0            REV 04   740-066938   1HS20440196       JNP-PWR1100-DC\nPEM 1            REV 04   740-066938   1HS20440116       JNP-PWR1100-DC\nPEM 2            REV 04   740-066938   1HS20510026       JNP-PWR1100-DC\nPEM 3            REV 04   740-066938   1HS20510005       JNP-PWR1100-DC\nPEM 4            REV 04   740-066938   1HS20440197       JNP-PWR1100-DC\nPEM 5            REV 04   740-066938   1HS29460090       JNP-PWR1100-DC\nFan Tray 0       REV 17   760-069329   CARK2741          JNP FAN 3RU\nFan Tray 1       REV 17   760-069329   CARF9543          JNP FAN 3RU\nFan Tray 2       REV 17   760-069329   CARF9075          JNP FAN 3RU\nFan Tray 3       REV 17   760-069329   CARF9073          JNP FAN 3RU` },
+  "MX10004": { target: "Midplane", raw: `Chassis                                HL393             JNP10004 [MX10004]\nMidplane         REV 26   750-099025   BCFV7075          Midplane 4\nRouting Engine 0          BUILTIN      BUILTIN           RE X10\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2 12288 MB                                         Virtio Block Disk\n  ada0    128 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nRouting Engine 1          BUILTIN      BUILTIN           RE X10\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2 12288 MB                                         Virtio Block Disk\n  ada0    128 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nCB 0             REV 31   750-079562   BCGE2558          Control Board\nCB 1             REV 31   750-079562   BCGE2579          Control Board\nFPC 0            REV 43   750-114437   BCFR8708          JNP10K-LC9600\n  CPU            REV 06   750-116519   BCFS0957          JNP10K-LC9600 PMB\n  PIC 0                   BUILTIN      BUILTIN           MRATE-4xQDD\n  PIC 1                   BUILTIN      BUILTIN           MRATE-4xQDD\n  PIC 2                   BUILTIN      BUILTIN           MRATE-4xQDD\n  PIC 3                   BUILTIN      BUILTIN           MRATE-4xQDD\n  PIC 4                   BUILTIN      BUILTIN           MRATE-4xQDD\n  PIC 5                   BUILTIN      BUILTIN           MRATE-4xQDD\n  Mezz           REV 10   711-114174   BCFR5466          JNP10K-LC9600-Mezz\nFPD Board        REV 02   711-086964   BCFX0216          Front Panel Display\nPEM 0            Rev 04   740-069994   1F21E280474       JNP10K 5500W AC/HVDC Power Supply\nPEM 1            Rev 04   740-069994   1F21E460180       JNP10K 5500W AC/HVDC Power Supply\nPEM 2            Rev 04   740-069994   1F21E460300       JNP10K 5500W AC/HVDC Power Supply\nFTC 0            REV 07   750-115443   BCGD7096          Fan Controller 4\nFTC 1            REV 07   750-115443   BCGD7218          Fan Controller 4\nFan Tray 0       REV 12   750-113121   BCGF3847          Fan Tray 4\nFan Tray 1       REV 12   750-113121   BCGF3843          Fan Tray 4\nSFB 0            REV 15   750-133199   BCGF6476          Switch Fabric Board 2\nSFB 1            REV 15   750-133199   BCGF6520          Switch Fabric Board 2\nSFB 2            REV 15   750-133199   BCGF6454          Switch Fabric Board 2\nSFB 3            REV 15   750-133199   BCGF6581          Switch Fabric Board 2\nSFB 4            REV 15   750-133199   BCGF6452          Switch Fabric Board 2\nSFB 5            REV 15   750-133199   BCGF3121          Switch Fabric Board 2` },
+  "MX10008": { target: "Midplane", raw: `Chassis                                EQ795             JNP10008 [MX10008]\nMidplane         REV 16   750-086802   BCBS5056          Midplane 8\nRouting Engine 0          BUILTIN      BUILTIN           RE X10 128\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2 12288 MB                                         Virtio Block Disk\n  ada0    128 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nRouting Engine 1          BUILTIN      BUILTIN           RE X10 128\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 57344 MB                                         Virtio Block Disk\n  vtbd2 12288 MB                                         Virtio Block Disk\n  ada0    128 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nCB 0             REV 29   750-065898   BCBR7218          Control Board\nCB 1             REV 29   750-065898   BCBR7243          Control Board\nFPC 0            REV 20   750-084779   BCBV4515          JNP10K-LC2101\n  CPU            REV 09   750-073391   BCBV4602          LC 2101 PMB\n  PIC 0                   BUILTIN      BUILTIN           4xQSFP28 SYNCE\n  PIC 1                   BUILTIN      BUILTIN           4xQSFP28 SYNCE\n  PIC 2                   BUILTIN      BUILTIN           4xQSFP28 SYNCE\n  PIC 3                   BUILTIN      BUILTIN           4xQSFP28 SYNCE\n  PIC 4                   BUILTIN      BUILTIN           4xQSFP28 SYNCE\n  PIC 5                   BUILTIN      BUILTIN           4xQSFP28 SYNCE\nFPD Board        REV 02   711-086964   BCBS5612          Front Panel Display\nPEM 0            REV 03   740-073256   1GE4A311040       JNP10K 5500W DC Power Supply\nPEM 1            REV 03   740-073256   1GE4A300809       JNP10K 5500W DC Power Supply\nPEM 2            REV 03   740-073256   1GE4A310999       JNP10K 5500W DC Power Supply\nPEM 3            REV 03   740-073256   1GE4A300934       JNP10K 5500W DC Power Supply\nPEM 4            REV 03   740-073256   1GE4A311124       JNP10K 5500W DC Power Supply\nPEM 5            REV 03   740-073256   1GE49350123       JNP10K 5500W DC Power Supply\nFTC 0            REV 18   750-083435   BCBR9329          Fan Controller 8 Enhanced\nFTC 1            REV 18   750-083435   BCBP0225          Fan Controller 8 Enhanced\nFan Tray 0       REV 09   750-103312   BCBS2666          Fan Tray 8 Enhanced\nFan Tray 1       REV 09   750-103312   BCBS2723          Fan Tray 8 Enhanced\nSFB 0            REV 08   750-072655   BCBS4455          Switch Fabric (SIB) 8\nSFB 1            REV 08   750-072655   BCBS4393          Switch Fabric (SIB) 8\nSFB 2            REV 08   750-072655   BCBS4435          Switch Fabric (SIB) 8\nSFB 3            REV 08   750-072655   BCBS4458          Switch Fabric (SIB) 8\nSFB 4            REV 08   750-072655   BCBS4399          Switch Fabric (SIB) 8\nSFB 5            REV 08   750-072655   BCBS4409          Switch Fabric (SIB) 8` },
+  "MX2010": { target: "Midplane", comment: "Note: For MX2010 if there is an issue with SPMB/RE/CB then need to use respective CB S/N as these 3 things are built-in on a single component.", raw: `Chassis                                JN125B984AFK      MX2010\nMidplane         REV 47   750-044636   ABAC9723          Lower Backplane\nMidplane 1       REV 02   711-044557   ABAC3676          Upper Backplane\nPMP              REV 01   711-051406   ACAJ5969          Power Midplane\nFPM Board        REV 09   760-044634   ABDF6624          Front Panel Display\nPSM 1            REV 06   740-050037   1EDB603005F       DC 52V Power Supply Module\nPSM 2            REV 06   740-050037   1EDB603005K       DC 52V Power Supply Module\nPSM 3            REV 06   740-050037   1EDB603005W       DC 52V Power Supply Module\nPSM 4            REV 06   740-050037   1EDB603006K       DC 52V Power Supply Module\nPSM 5            REV 06   740-050037   1EDB603005T       DC 52V Power Supply Module\nPSM 6            REV 06   740-050037   1EDB603004W       DC 52V Power Supply Module\nPSM 7            REV 06   740-050037   1EDB54100BJ       DC 52V Power Supply Module\nPDM 0            REV 01   740-060189   1EFF5250089       DC PDM Optimized\nPDM 1            REV 01   740-060189   1EFF5250081       DC PDM Optimized\nRouting Engine 0 REV 04   740-041821   9009239735        RE-S-1800x4\n  ada0  28496 MB  StorFly - VSFA18PI032G P1T12003637906160080 Disk 1\n  ada1   3998 MB  VTDCFAPI004G-KC0     36180-0631        Compact Flash\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\n  DIMM 0         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\n  DIMM 1         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\n  DIMM 2         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\n  DIMM 3         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\nRouting Engine 1 REV 04   740-041821   9009239750        RE-S-1800x4\n  ada0  28496 MB  StorFly - VSFA18PI032G P1T12003637906160054 Disk 1\n  ada1   3998 MB  VTDCFAPI004G-KC0     36180-1000        Compact Flash\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\n  DIMM 0         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\n  DIMM 1         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\n  DIMM 2         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\n  DIMM 3         U51U7200P8DD-BDS-K DIE REV-31 PCB REV-44 MFR ID-ad80\nCB 0             REV 36   750-040257   CAFR4856          Control Board\nCB 1             REV 36   750-040257   CAFX0211          Control Board\nSPMB 0           REV 05   711-041855   ABDE0559          PMB Board\nSPMB 1           REV 05   711-041855   ABDE0579          PMB Board\nSFB 0            REV 07   711-044466   ABDD4766          Switch Fabric Board\nSFB 1            REV 07   711-044466   ABDD4751          Switch Fabric Board\nSFB 2            REV 07   711-044466   ABDD4704          Switch Fabric Board\nSFB 3            REV 07   711-044466   ABDE4594          Switch Fabric Board\nSFB 4            REV 07   711-044466   ABDD4607          Switch Fabric Board\nSFB 5            REV 07   711-044466   ABDD4707          Switch Fabric Board\nSFB 6            REV 07   711-044466   ABDD4735          Switch Fabric Board\nSFB 7            REV 07   711-044466   ABDF0806          Switch Fabric Board\nFPC 0            REV 08   750-062863   CAGT8115          MPC4E 3D 2CGE+8XGE\n  CPU            REV 02   711-062860   CAGV2260          HMPC PMB 2G\n  PIC 0                   BUILTIN      BUILTIN           4x10GE SFPP\n  PIC 1                   BUILTIN      BUILTIN           1X100GE CFP\n  PIC 2                   BUILTIN      BUILTIN           4x10GE SFPP\n  PIC 3                   BUILTIN      BUILTIN           1X100GE CFP\nADC 0            REV 21   750-043596   ABDE8343          Adapter Card\nADC 1            REV 21   750-043596   ABDH1796          Adapter Card\nADC 2            REV 21   750-043596   ABDE8169          Adapter Card\nADC 3            REV 21   750-043596   ABDC0594          Adapter Card\nADC 4            REV 21   750-043596   ABDE2063          Adapter Card\nADC 5            REV 21   750-043596   ABDE8094          Adapter Card\nADC 6            REV 21   750-043596   ABDE2056          Adapter Card\nADC 8            REV 21   750-043596   ABDF4923          Adapter Card\nADC 9            REV 21   750-043596   ABDE2041          Adapter Card\nFan Tray 0       REV 02   760-060323   ACAY6338          FanTray v2\nFan Tray 1       REV 02   760-060323   ACAY5024          FanTray v2\nFan Tray 2       REV 02   760-060323   ACAY6365          FanTray v2\nFan Tray 3       REV 02   760-060323   ACAY6369          FanTray v2` },
+  "MX2020": { target: "Midplane", comment: "Note: For MX2020 if there is an issue with SPMB/RE/CB then need to use respective CB S/N as these 3 things are built-in on a single component.", raw: `Chassis                                JN125A786AFJ      MX2020\nMidplane         REV 64   750-040240   ABAD2014          Lower Backplane\nMidplane 1       REV 07   711-032386   ABAD1900          Upper Backplane\nPMP 1            REV 01   711-051408   ABAD1980          Upper Power Midplane\nPMP 0            REV 01   711-051406   ABAD2162          Lower Power Midplane\nFPM Board        REV 13   760-040242   ABDG3532          Front Panel Display\nPSM 0            REV 07   740-050037   1EDB62003R5       DC 52V Power Supply Module\nPSM 1            REV 07   740-050037   1EDB62004VN       DC 52V Power Supply Module\nPSM 2            REV 07   740-050037   1EDB62003RD       DC 52V Power Supply Module\nPSM 3            REV 07   740-050037   1EDB62003NB       DC 52V Power Supply Module\nPSM 4            REV 07   740-050037   1EDB62003RC       DC 52V Power Supply Module\nPSM 5            REV 07   740-050037   1EDB62003RB       DC 52V Power Supply Module\nPSM 6            REV 07   740-050037   1EDB62003RH       DC 52V Power Supply Module\nPSM 7            REV 07   740-050037   1EDB62003TB       DC 52V Power Supply Module\nPSM 8            REV 07   740-050037   1EDB61602YG       DC 52V Power Supply Module\nPSM 9            REV 07   740-050037   1EDB62003NS       DC 52V Power Supply Module\nPSM 10           REV 07   740-050037   1EDB62003MK       DC 52V Power Supply Module\nPSM 11           REV 07   740-050037   1EDB62003N1       DC 52V Power Supply Module\nPSM 12           REV 07   740-050037   1EDB62003NJ       DC 52V Power Supply Module\nPSM 13           REV 07   740-050037   1EDB62003MG       DC 52V Power Supply Module\nPSM 14           REV 07   740-050037   1EDB62003MM       DC 52V Power Supply Module\nPSM 15           REV 07   740-050037   1EDB62003NE       DC 52V Power Supply Module\nPSM 16           REV 07   740-050037   1EDB62003MT       DC 52V Power Supply Module\nPSM 17           REV 07   740-050037   1EDB62003MW       DC 52V Power Supply Module\nPDM 0            REV 03   740-050036   1EFD6010311       DC Power Dist Module\nPDM 1            REV 03   740-050036   1EFD6160551       DC Power Dist Module\nPDM 2            REV 03   740-050036   1EFD6160565       DC Power Dist Module\nPDM 3            REV 03   740-050036   1EFD6160535       DC Power Dist Module\nRouting Engine 0 REV 03   740-052100   9009261100        RE-S-1800x4\n  ada0  28496 MB  StorFly - VSFA18PI032G P1T12003882503230429 Disk 1\n  ada1   3919 MB  604784               000060109477B000012C Compact Flash\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\n  DIMM 0         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\n  DIMM 1         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\n  DIMM 2         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\n  DIMM 3         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\nRouting Engine 1 REV 03   740-052100   9009261125        RE-S-1800x4\n  ada0  28496 MB  StorFly - VSFA18PI032G P1T12003882503220372 Disk 1\n  ada1   3919 MB  604784               000060109477B00000ED Compact Flash\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\n  DIMM 0         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\n  DIMM 1         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\n  DIMM 2         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\n  DIMM 3         VL33B1G63F-K9SQ-KC DIE REV-0 PCB REV-0  MFR ID-ce80\nCB 0             REV 08   750-063177   CAGC1014          Control Board\nCB 1             REV 08   750-063177   CAGC1025          Control Board\nSPMB 0           REV 05   711-041855   ABDH4620          PMB Board\nSPMB 1           REV 05   711-041855   ABDG9637          PMB Board\nSFB 0            REV 07   711-044466   ABDJ2164          Switch Fabric Board\nSFB 1            REV 07   711-044466   ABDJ2146          Switch Fabric Board\nSFB 2            REV 07   711-044466   ABDG5046          Switch Fabric Board\nSFB 3            REV 07   711-044466   ABDJ2203          Switch Fabric Board\nSFB 4            REV 07   711-044466   ABDJ2202          Switch Fabric Board\nSFB 5            REV 07   711-044466   ABDJ2131          Switch Fabric Board\nSFB 6            REV 07   711-044466   ABDJ2163          Switch Fabric Board\nSFB 7            REV 07   711-044466   ABDJ2176          Switch Fabric Board\nFPC 0            REV 10   750-063183   CAJG7602          MPC2E NG HQoS\n  CPU            REV 13   711-045719   CAJC4380          RMPC PMB\n  MIC 0          REV 16   750-049846   CAGB0738          3D 20x 1GE(LAN)-E,SFP\n    PIC 0                 BUILTIN      BUILTIN           10x 1GE(LAN) -E  SFP\n    PIC 1                 BUILTIN      BUILTIN           10x 1GE(LAN) -E  SFP\n  MIC 1          REV 16   750-049846   CAGK0013          3D 20x 1GE(LAN)-E,SFP\n    PIC 2                 BUILTIN      BUILTIN           10x 1GE(LAN) -E  SFP\n    PIC 3                 BUILTIN      BUILTIN           10x 1GE(LAN) -E  SFP\nADC 0            REV 19   750-043596   ABCD2021          Adapter Card\nADC 5            REV 21   750-043596   ABDH1787          Adapter Card\nADC 9            REV 21   750-043596   ABDG7676          Adapter Card\nADC 10           REV 21   750-043596   ABDG7502          Adapter Card\nADC 15           REV 21   750-043596   ABDG7622          Adapter Card\nADC 19           REV 21   750-043596   ABDG7472          Adapter Card\nFan Tray 0       REV 03   760-052467   ACAY4779          172mm FanTray - 6 Fans\nFan Tray 1       REV 03   760-052467   ACAY4902          172mm FanTray - 6 Fans\nFan Tray 2       REV 03   760-052467   ACAY7931          172mm FanTray - 6 Fans\nFan Tray 3       REV 03   760-052467   ACAY7898          172mm FanTray - 6 Fans` },
+
+  "PTX1000": { target: "FPC 0", raw: `Chassis                                DH993             PTX1000\nPseudo CB 0\nRouting Engine 0          BUILTIN      BUILTIN           RE-PTX1000\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 14336 MB                                         Virtio Block Disk\n  ada0    127 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\nFPC 0            REV 18   750-065110   ACPN5940          PTX1000\n  CPU                     BUILTIN      BUILTIN           FPC CPU\n  PIC 0                   BUILTIN      BUILTIN           288X10GE/72X40GE/24X100GE\n  Mezz           REV 06   711-064764   ACPL8337          Mezz Board 36X40GE\nPower Supply 0   REV 07   740-054405   1EDNA082619       AC AFO 1600W PSU\nPower Supply 1   REV 04   740-054405   1EDN6519096       AC AFO 1600W PSU\nPower Supply 2   REV 06   740-054405   1EDN8214831       AC AFO 1600W PSU\nPower Supply 3   REV 04   740-054405   1EDN6519126       AC AFO 1600W PSU\nFan Tray 0                                               PTX1000 Fan Tray 0, Front to Back Airflow - AFO\nFan Tray 1                                               PTX1000 Fan Tray 1, Front to Back Airflow - AFO\nFan Tray 2                                               PTX1000 Fan Tray 2, Front to Back Airflow – AFO` },
+  "PTX10001": { target: "FPC 0", raw: `Chassis                                EB131             JNP10001-20C [PTX10001]\nPseudo CB 0\nRouting Engine 0          BUILTIN      BUILTIN           RE-PTX10001-20C\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 15360 MB                                         Virtio Block Disk\n  ada0    127 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\nFPC 0            REV 03   750-098819   BCAT5634          JNP10001-CHAS\n  CPU            REV 20   711-068842   BCAT5601          JNP10001-CPU\n  PIC 0                   BUILTIN      BUILTIN           20X100G\n    Xcvr 0       REV 01   740-058732   BH181112289       QSFP-100GBASE-LR4\n    Xcvr 1       REV 01   740-058732   BH181112126       QSFP-100GBASE-LR4\n    Xcvr 16      REV 01   740-057315   DA181129038       QSFP+-4X10G-LR\n    Xcvr 17      REV 01   740-061412   1F2CQ5A440025     QSFP-100G-CWDM4\n    Xcvr 18      REV 01   740-061412   1F2CQ5A44001M     QSFP-100G-CWDM4\n    Xcvr 19      REV 01   740-061412   1F2CQ5A44001Q     QSFP-100G-CWDM4\nPower Supply 0   REV 05   740-053352   1GD18373282       JPSU-850W-AC-AFO\nPower Supply 1   REV 05   740-053352   1GD18373273       JPSU-850W-AC-AFO\nFan Tray 0                                               PTX10001-20C Fan Controller 0, Front to Back Airflow - AFO\nFan Tray 1                                               PTX10001-20C Fan Controller 1, Front to Back Airflow - AFO\nFan Tray 2                                               PTX10001-20C Fan Controller 2, Front to Back Airflow - AFO\nFan Tray 3                                               PTX10001-20C Fan Controller 3, Front to Back Airflow - AFO\nFan Tray 4                                               PTX10001-20C Fan Controller 4, Front to Back Airflow – AFO` },
+  "PTX10001-36MR-EVO": { target: "CB 0", raw: `Chassis                                HD378             JNP10001-36MR [PTX10001-36MR]\nPSM 0            REV 10   740-073765   1GE2D471206       AC AFO 3000W PSU\nPSM 1            REV 10   740-073765   1GE2D471321       AC AFO 3000W PSU\nRouting Engine 0 REV 16   750-100243   BCFK2995          RE-JNP10001-36MR\n  sda   200049 MB  StorFly VSFBM8CC    P1T02006173106230007 Solid State Disk\n  sdb   200049 MB  StorFly VSFBM8CC    P1T02006173106220401 Solid State Disk\nCB 0             REV 03   750-174928   BCFM1797          Control Board\nFPC 0                     BUILTIN      BUILTIN           FPC-JNP10001-36MR\n  PIC 0                   BUILTIN      BUILTIN           8X400GE-MR + 4X100GE-MR\n  PIC 1                   BUILTIN      BUILTIN           8X400GE-MR + 4X100GE-MR\n  PIC 2                   BUILTIN      BUILTIN           8X400GE-MR + 4X100GE-MR\nSIB 0                     BUILTIN      BUILTIN           SIB-JNP10001-36MR\nFan Tray 0                                               JNP10001 Fan Tray, Front to Back Airflow - AFO\nFan Tray 1                                               JNP10001 Fan Tray, Front to Back Airflow - AFO\nFan Tray 2                                               JNP10001 Fan Tray, Front to Back Airflow - AFO\nFan Tray 3                                               JNP10001 Fan Tray, Front to Back Airflow - AFO\nFan Tray 4                                               JNP10001 Fan Tray, Front to Back Airflow - AFO\nFan Tray 5                                               JNP10001 Fan Tray, Front to Back Airflow - AFO` },
+  "PTX10002": { target: "FPC 0", raw: `Chassis                                EY798             JNP10002-60C [PTX10002-60C]\nPseudo CB 0\nRouting Engine 0          BUILTIN      BUILTIN           RE-PTX10002-60C\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 15360 MB                                         Virtio Block Disk\n  ada0    127 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\nFPC 0            REV 20   750-070070   BCCJ0340          JNP10002-60C-CHAS\n  CPU                     BUILTIN      BUILTIN           FPC CPU\n  PIC 0                   BUILTIN      BUILTIN           192X10GE/60X40GE/60X100GE\n  Mezz           REV 05   711-082201   BCCJ0563          PTX10002-60C-MEZZ\nPower Supply 0   REV 07   740-054405   3FSBB170009       AC AFO 1600W PSU\nPower Supply 1   REV 07   740-054405   3FSBB170007       AC AFO 1600W PSU\nPower Supply 2   REV 07   740-054405   3FSBB170010       AC AFO 1600W PSU\nPower Supply 3   REV 07   740-054405   3FSBB170008       AC AFO 1600W PSU\nFan Tray 0                                               PTX10002-60C Fan Tray 0, Front to Back Airflow - AFO\nFan Tray 1                                               PTX10002-60C Fan Tray 1, Front to Back Airflow - AFO\nFan Tray 2                                               PTX10002-60C Fan Tray 2, Front to Back Airflow - AFO` },
+  "PTX10002-36QDD-EVO": { target: "CB 0", raw: `Chassis                                HW278             PTX10002-36QDD [PTX10002-36QDD]\nMidplane 0       REV 07   750-172631   BCGF5279          Power Distribution Board\nFPM 0            REV 04   750-170925   BCGC7210          FPM-PTX10002\nPSM 0            REV 11   740-073765   1GE2E438257       AC AFO 3000W PSU\nPSM 1            REV 11   740-073765   1GE2E332527       AC AFO 3000W PSU\nRouting Engine 0          BUILTIN      BUILTIN           RE-PTX10002-36QDD\n  sda   200049 MB  StorFly VSFDM4CC-001 65019-0060       Solid State Disk\n  sdb   200049 MB  StorFly VSFDM4CC-001 65019-0074       Solid State Disk\nCB 0             REV 05   750-186673   BCGH4885          Control Board\nFPC 0            REV 03   750-186672   BCGH3987          FPC-PTX10002-36QDD\nFan Tray 0       REV 07   760-144017   BCGJ0471          PTX10002 Fan Tray, Front to Back Airflow - AFO\nFan Tray 1       REV 07   760-144017   BCGJ0472          PTX10002 Fan Tray, Front to Back Airflow - AFO\nFan Tray 2       REV 07   760-144017   BCGJ0468          PTX10002 Fan Tray, Front to Back Airflow – AFO` },
+  "PTX10003-EVO": { target: "Routing Engine 0", raw: `Chassis                                JN1278183AJD      JNP10003-160C [PTX10003-160C]\nFPM 0            REV 13   711-078358   BCEW3057          FPM-JNP10003\nPDU 0            REV 10   711-081294   BCEW3054          PDU-JNP10003\nPSM 0            REV 09   740-073765   1GE2D165141       AC AFO 3000W PSU\nPSM 1            REV 09   740-073765   1GE2D175382       AC AFO 3000W PSU\nPSM 2            REV 09   740-073765   1GE2D165360       AC AFO 3000W PSU\nPSM 3            REV 09   740-073765   1GE2D175376       AC AFO 3000W PSU\nRouting Engine 0 REV 95   750-080696   BCEW1956          RE-JNP10003-160C\n  sda   200049 MB  DGM28-B56D81BCBQ    YCA12305220390026 Solid State Disk\n  sdb   200049 MB  DGM28-B56D81BCBQ    YCA12305220390024 Solid State Disk\nCB 0             REV 41   750-077001   BCEM6956          Control Board\nFPC 0            REV 30   750-077005   BCEM6271          FPC-JNP10003-MEZZ-C\n  PIC 0                   BUILTIN      BUILTIN           4x400G/10x200G/20x100G\n  PIC 1                   BUILTIN      BUILTIN           4x400G/10x200G/20x100G\nSIB 0                     BUILTIN      BUILTIN           SIB-JNP10003\nSIB 1                     BUILTIN      BUILTIN           SIB-JNP10003\nFan Tray 0       REV 12   750-077190   BCET4417          JNP10003 Fan Tray, Front to Back Airflow - AFO\nFan Tray 1       REV 12   750-077190   BCET4414          JNP10003 Fan Tray, Front to Back Airflow - AFO\nFan Tray 2       REV 12   750-077190   BCET4396          JNP10003 Fan Tray, Front to Back Airflow - AFO\nFan Tray 3       REV 12   750-077190   BCET4388          JNP10003 Fan Tray, Front to Back Airflow - AFO\nFan Tray 4       REV 12   750-077190   BCET4504          JNP10003 Fan Tray, Front to Back Airflow - AFO` },
+  "PTX10004-EVO": { target: "Midplane 0", raw: `Chassis                                GX829             JNP10004 [PTX10004]\nMidplane 0       REV 25   750-099025   BCFE5048          Midplane 4\nFPM 0            REV 02   711-086964   BCFC0855          Front Panel Display\nPSM 0            REV 06   740-073256   1GE4D259129       JNP10K 5500W DC Power Supply Unit\nPSM 1            REV 06   740-073256   1GE4D269381       JNP10K 5500W DC Power Supply Unit\nPSM 2            REV 06   740-073256   1GE4D421373       JNP10K 5500W DC Power Supply Unit\nRouting Engine 0          BUILTIN      BUILTIN           JNP10K-RE1-E128\n  sda   200049 MB  StorFly VSFBM8CC    P1T14005422310010019 Solid State Disk\n  sdb   200049 MB  StorFly VSFBM8CC    P1T14005422310010026 Solid State Disk\nRouting Engine 1          BUILTIN      BUILTIN           JNP10K-RE1-E128\n  sda   200049 MB  SFSA200GM3AA4TO-    000060232314A6000014 Solid State Disk\n  sdb   200049 MB  SFSA200GM3AA4TO-    000060232314A6000021 Solid State Disk\nCB 0             REV 10   750-101823   BCBY0254          Control Board\nCB 1             REV 12   750-101823   BCEK5218          Control Board\nFPC 0            REV 51   750-093524   BCFF7392          JNP10K-LC1201\n  CPU            REV 11   750-087304   BCFD8848          JNP10K-LC1201 PMB Board\n  PIC 0                   BUILTIN      BUILTIN           JNP10K-36QDD-LC-PIC\n  MEZZ 0         REV 13   711-084968   BCFD8516          JNP10K-LC1201 MEZZ Board\nSIB 0            REV 20   750-094060   BCFE3671          SIB-JNP10004\nSIB 1            REV 20   750-094060   BCFE3663          SIB-JNP10004\nSIB 2            REV 20   750-094060   BCFE3612          SIB-JNP10004\nSIB 3            REV 20   750-094060   BCFE3624          SIB-JNP10004\nSIB 4            REV 20   750-094060   BCFE3623          SIB-JNP10004\nSIB 5            REV 20   750-094060   BCFE3610          SIB-JNP10004\nFTC 0            REV 06   750-115443   BCFE9391          Fan Controller 4\nFTC 1            REV 06   750-115443   BCFE9390          Fan Controller 4\nFan Tray 0       REV 11   750-113121   BCFB4821          Fan tray 4\nFan Tray 1       REV 11   750-113121   BCEW1354          Fan tray 4` },
+  "PTX10008-EVO": { target: "Midplane 0", raw: `Chassis                                GQ675             JNP10008 [PTX10008]\nMidplane 0       REV 21   750-086802   BCEJ7925          Midplane 8\nFPM 0            REV 02   711-086964   BCEM1087          Front Panel Display\nPSM 0            Rev 04   740-069994   1F21D231484       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 1            Rev 04   740-069994   1F21D231732       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 2            Rev 04   740-069994   1F21D231340       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 3            Rev 04   740-069994   1F21D230293       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 4            Rev 04   740-069994   1F21D231527       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 5            Rev 04   740-069994   1F21D231212       JNP10K 5500W AC/HVDC Power Supply Unit\nRouting Engine 0          BUILTIN      BUILTIN           JNP10K-RE1-E128\n  sda   200049 MB  SFSA200GM3AA4TO-    000060210016A6000257 Solid State Disk\n  sdb   200049 MB  SFSA200GM3AA4TO-    000060210016A6000269 Solid State Disk\nRouting Engine 1          BUILTIN      BUILTIN           JNP10K-RE1-E128\n  sda   200049 MB  SFSA200GM3AA4TO-    000060230026A3000030 Solid State Disk\n  sdb   200049 MB  SFSA200GM3AA4TO-    000060230026A3000044 Solid State Disk\nCB 0             REV 12   750-101823   BCEJ7604          Control Board\nCB 1             REV 12   750-101823   BCEK5131          Control Board\nFPC 0            REV 51   750-093524   BCEP8856          JNP10K-LC1201\n  CPU            REV 11   750-087304   BCEN6820          JNP10K-LC1201 PMB Board\n  PIC 0                   BUILTIN      BUILTIN           JNP10K-36QDD-LC-PIC\n  MEZZ 0         REV 13   711-084968   BCEN3300          JNP10K-LC1201 MEZZ Board\nSIB 0            REV 35   750-083423   BCEW8243          SIB-JNP10008\nSIB 1            REV 35   750-083423   BCEW8244          SIB-JNP10008\nSIB 2            REV 35   750-083423   BCEW8211          SIB-JNP10008\nSIB 3            REV 35   750-083423   BCEW8107          SIB-JNP10008\nSIB 4            REV 35   750-083423   BCEV6280          SIB-JNP10008\nSIB 5            REV 35   750-083423   BCEW8282          SIB-JNP10008\nFTC 0            REV 19   750-083435   BCEX8010          Fan Controller 8\nFTC 1            REV 19   750-083435   BCEX7968          Fan Controller 8\nFan Tray 0       REV 15   750-103312   BCEW1181          Fan tray 8\nFan Tray 1       REV 11   750-103312   BCCM8658          Fan tray 8` },
+  "PTX10016": { target: "Midplane", raw: `Chassis                                ET330             JNP10016 [PTX10016]\nMidplane         REV 16   750-092788   BCBT5486          Midplane 16\nRouting Engine 0          BUILTIN      BUILTIN           RE-PTX-2X00x4\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 15360 MB                                         Virtio Block Disk\n  ada0    128 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\nRouting Engine 1          BUILTIN      BUILTIN           RE-PTX-2X00x4\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 15360 MB                                         Virtio Block Disk\n  ada0    128 MB  QEMU                 QM00002           Virtio Block Disk\n  usb0 (addr 0.1) EHCI root HUB 0      Intel             uhub0\n  usb1 (addr 0.2) product 0x0020 32    vendor 0x8087     uhub1\nCB 0             REV 09   750-075572   BCBV6379          Control Board\nCB 1             REV 09   750-075572   BCBV6413          Control Board\nFPC 0            REV 23   750-071976   BCBR4961          LC1101 - 30C / 30Q / 96X\n  CPU                     BUILTIN      BUILTIN           FPC CPU\n  PIC 0                   BUILTIN      BUILTIN           30x100GE/30x40GE/96x10GE\nPower Supply 0   REV 01   740-073147   1ED50342576       Power Supply DC\nPower Supply 1   REV 01   740-073147   1ED50342430       Power Supply DC\nPower Supply 2   REV 01   740-073147   1ED50342424       Power Supply DC\nPower Supply 3   REV 01   740-073147   1ED50342427       Power Supply DC\nPower Supply 4   REV 01   740-073147   1ED50342474       Power Supply DC\nPower Supply 5   REV 01   740-073147   1ED50342571       Power Supply DC\nPower Supply 6   REV 01   740-073147   1ED50342428       Power Supply DC\nPower Supply 7   REV 01   740-073147   1ED50342540       Power Supply DC\nPower Supply 8   REV 01   740-073147   1ED59362070       Power Supply DC\nPower Supply 9   REV 01   740-073147   1ED50342479       Power Supply DC\nFTC 0            REV 04   750-077139   BCBV9134          Fan Controller 16\nFTC 1            REV 04   750-077139   BCBJ0164          Fan Controller 16\nFan Tray 0       REV 07   760-077141   BCBV6284          Fan Tray 16\nFan Tray 1       REV 07   760-077141   BCBV6247          Fan Tray 16\nSIB 0            REV 04   750-077140   BCBV6453          Switch Fabric 16\nSIB 1            REV 04   750-077140   BCBV6457          Switch Fabric 16\nSIB 2            REV 04   750-077140   BCBV6461          Switch Fabric 16\nSIB 3            REV 04   750-077140   BCBV6459          Switch Fabric 16\nSIB 4            REV 04   750-077140   BCBV6467          Switch Fabric 16\nSIB 5            REV 04   750-077140   BCBV6456          Switch Fabric 16\nFPD Board        REV 02   711-086964   BCBV5874          Front Panel Display` },
+  "PTX10016-EVO": { target: "Midplane 0", raw: `Chassis                                HF645             JNP10016 [PTX10016]\nMidplane 0       REV 20   750-092788   BCFM8630          Midplane 16\nFPM 0            REV 02   711-086964   BCFM3096          Front Panel Display\nPSM 0            Rev 04   740-069994   1F21E410238       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 1            Rev 04   740-069994   1F21E410400       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 2            Rev 04   740-069994   1F21E410516       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 3            Rev 04   740-069994   1F21E410493       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 4            Rev 04   740-069994   1F21E410261       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 5            Rev 04   740-069994   1F21E410392       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 6            Rev 04   740-069994   1F21E410263       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 7            Rev 04   740-069994   1F21E410314       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 8            Rev 04   740-069994   1F21E410244       JNP10K 5500W AC/HVDC Power Supply Unit\nPSM 9            Rev 04   740-069994   1F21E410260       JNP10K 5500W AC/HVDC Power Supply Unit\nRouting Engine 0          BUILTIN      BUILTIN           JNP10K-RE1-E\n  sda   200049 MB  StorFly VSFBM8CC    P1T02006173106270481 Solid State Disk\n  sdb   200049 MB  StorFly VSFBM8CC    P1T02006173106280045 Solid State Disk\nRouting Engine 1          BUILTIN      BUILTIN           JNP10K-RE1-E\n  sda   200049 MB  StorFly VSFBM8CC    P1T02006264411130218 Solid State Disk\n  sdb   200049 MB  StorFly VSFBM8CC    P1T02006264411130426 Solid State Disk\nCB 0             REV 19   750-101345   BCGE7990          Control Board\nCB 1             REV 19   750-101345   BCGJ6284          Control Board\nFPC 0            REV 06   750-174927   BCGS4756          JNP10K-LC1202\n  CPU            REV 11   750-087304   BCGS4095          JNP10K-LC1201 PMB Board\n  PIC 0                   BUILTIN      BUILTIN           JNP10K-4Q56DD-32Q28-LZ-LC-PIC\nSIB 0            REV 22   750-118932   BCGB0668          SIB-JNP10016\nSIB 1            REV 22   750-118932   BCGB0721          SIB-JNP10016\nSIB 2            REV 20   750-118932   BCFG2265          SIB-JNP10016\nSIB 3            REV 18   750-118932   BCDV7539          SIB-JNP10016\nSIB 4            REV 22   750-118932   BCFY1556          SIB-JNP10016\nSIB 5            REV 22   750-118932   BCGB0676          SIB-JNP10016\nFTC 0            REV 17   750-086270   BCFM5646          Fan Controller 16\nFTC 1            REV 17   750-086270   BCFM5644          Fan Controller 16\nFan Tray 0       REV 15   750-103311   BCFE9082          Fan Tray 16\nFan Tray 1       REV 15   750-103311   BCFP0061          Fan Tray 16` },
+  "PTX3000": { target: "Midplane", raw: `Chassis                                JN123AC50AJC      PTX3000\nMidplane         REV 19   750-044645   ACLP6639          Backplane\nFPM              REV 07   760-044663   ACDP7901          Front Panel Display\nPSM 0            REV 04   740-044980   1EDJ3510125       DC 12V Power Supply\nPSM 1            REV 04   740-044980   1EDJ3510255       DC 12V Power Supply\nPSM 2            REV 04   740-044980   1EDJ3510003       DC 12V Power Supply\nPSM 3            REV 04   740-044980   1EDJ3510075       DC 12V Power Supply\nRouting Engine 0 REV 12   740-026942   P737A-005023      RE-DUO-2600\n  ad0    3807 MB  SMART CF             SPG2013102902878  Compact Flash\n  ad1   59488 MB  StorFly - VSFA18PI064G- P1T05003154912090232 Disk 1\nRouting Engine 1 REV 12   740-026942   P737A-004758      RE-DUO-2600\n  ad0    3807 MB  SMART CF             SPG2013071100546  Compact Flash\n  ad1   59488 MB  StorFly - VSFA18PI064G- P1T05003008706270037 Disk 1\nCB 0             REV 16   750-044656   ACDP9662          Control Board\nCB 1             REV 16   750-044656   ACDP9669          Control Board\nFPC 4            REV 09   750-058828   ACPB3406          FPC\n  CPU            REV 03   711-058833   ACPH1425          PMB\n  PIC 0          REV 22   750-031913   ACKJ6619          24x 10GE(LAN) SFP+\nSIB 0            REV 11   750-057067   ACPJ8662          SIB3-SFF-PTX\nSIB 1            REV 11   750-057067   BCAH6144          SIB3-SFF-PTX\nSIB 2            REV 11   750-057067   BCAF6495          SIB3-SFF-PTX\nSIB 3            REV 11   750-057067   BCAJ3997          SIB3-SFF-PTX\nSIB 4            REV 11   750-057067   BCAE6125          SIB3-SFF-PTX\nSIB 5            REV 11   750-057067   BCAH6162          SIB3-SFF-PTX\nSIB 6            REV 11   750-057067   BCAF6509          SIB3-SFF-PTX\nSIB 7            REV 11   750-057067   BCAL4702          SIB3-SFF-PTX\nSIB 8            REV 11   750-057067   BCAF6521          SIB3-SFF-PTX\nFan Tray 0       REV 13   760-044659   ACDS0317          Fan Tray (Exhaust)\nFan Tray 1       REV 13   760-044659   ACDR9007          Fan Tray (Exhaust)` },
+  "PTX5000": { target: "Midplane", raw: `Chassis                                JN125CE37AJA      PTX5000\nMidplane         REV 14   750-051993   ACMP6116          Midplane-8SeP\nFPM              REV 12   760-030647   ACNR6216          Front Panel Display\nPDU 0            Rev 07   740-048336   1GB95300489       High Capacity DC PDU\n  PSM 0          Rev 07   740-046988   1GB66053144       High Capacity DC PSM\n  PSM 1          Rev 07   740-046988   1GB66053155       High Capacity DC PSM\n  PSM 2          Rev 07   740-046988   1GB66053208       High Capacity DC PSM\n  PSM 3          Rev 07   740-046988   1GB66042863       High Capacity DC PSM\n  PSM 4          Rev 09   740-046988   1GB68498279       High Capacity DC PSM\nPDU 1            Rev 07   740-048336   1GB95440600       High Capacity DC PDU\n  PSM 0          Rev 07   740-046988   1GB66053195       High Capacity DC PSM\n  PSM 1          Rev 07   740-046988   1GB66053135       High Capacity DC PSM\n  PSM 2          Rev 07   740-046988   1GB66053194       High Capacity DC PSM\n  PSM 3          Rev 07   740-046988   1GB66053179       High Capacity DC PSM\n  PSM 4          Rev 09   740-046988   1GB68478019       High Capacity DC PSM\nCCG 0            REV 12   750-030653   ACMW1613          Clock Generator\nCCG 1            REV 12   750-030653   ACNG6089          Clock Generator\nRouting Engine 0 REV 14   750-054757   ACNS5162          RE-PTX-2X00x8\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 15360 MB                                         Virtio Block Disk\n  ada0    511 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nRouting Engine 1 REV 20   750-054757   ACPY1437          RE-PTX-2X00x8\n  vtbd0 13412 MB                                         Virtio Block Disk\n  vtbd1 15360 MB                                         Virtio Block Disk\n  ada0    511 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\n  usb0 (addr 0.1) XHCI root HUB 0      0x8086            uhub0\nCB 0             REV 18   750-055537   ACPV6592          Control Board 2\nCB 1             REV 18   750-055537   ACPV6610          Control Board 2\nFPC 0            REV 63   750-052075   BCAK5208          FPC-P2\n  CPU            REV 06   750-067396   ACPH6551          SMPC PMB 16GB DRAM\n  PIC 0          REV 22   750-060095   ACPK0364          15x100GE/15x40GE/60x10GE QSFP28 PIC\n  PIC 1          REV 22   750-060095   ACPY0573          15x100GE/15x40GE/60x10GE \nSPMB 0           REV 10   711-056400   ACPP8767          PTX5K CB PMB\nSPMB 1           REV 10   711-056400   ACPP8757          PTX5K CB PMB\nSIB 0            REV 14   750-059422   ACNH7934          SIB-I\nSIB 1            REV 15   750-059422   ACNS6669          SIB-I\nSIB 2            REV 14   750-059422   ACNS8695          SIB-I\nSIB 3            REV 14   750-059422   ACNR4403          SIB-I\nSIB 4            REV 14   750-059422   ACNS8809          SIB-I\nSIB 5            REV 14   750-059422   ACNS8508          SIB-I\nSIB 6            REV 14   750-059422   ACNV3997          SIB-I\nSIB 7            REV 14   750-059422   ACNS8767          SIB-I\nSIB 8            REV 14   750-059422   ACNS8593          SIB-I\nFan Tray 0       REV 13   760-032784   ACND6335          Vertical Fan Tray\nFan Tray 1       REV 13   760-056290   ACNS9251          Horizontal Fan Tray V3\nFan Tray 2       REV 13   760-056290   ACNS9192          Horizontal Fan Tray V3` },
+
+  "ACX500": { target: "Midplane", raw: `Chassis                                VH0215490235      ACX500-DC\nMidplane         REV 24   650-056163   VH0215490235      ACX500-DC\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    3820 MB  USB DISK 2.0                           Nand Flash 0\nFEB 0                     BUILTIN      BUILTIN           Forwarding Engine Processor` },
+  "ACX1000": { target: "Midplane", raw: `Chassis                                HT0212425281      ACX1000\nMidplane         REV 20   650-037056   HT0212425281      ACX1000\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    3820 MB  USB DISK 2.0                           Nand Flash 0\nFEB 0                     BUILTIN      BUILTIN           Forwarding Engine Processor\nFPC 0                     BUILTIN      BUILTIN           FPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           8x CHE1T1, RJ48\n    PIC 0                 BUILTIN      BUILTIN           8x CHE1T1, RJ48\n  MIC 1                   BUILTIN      BUILTIN           8x 1GE(LAN) RJ45\n    PIC 1                 BUILTIN      BUILTIN           8x 1GE(LAN) RJ45\n  MIC 2                   BUILTIN      BUILTIN           4x 1GE(LAN) SFP, RJ45\n    PIC 2                 BUILTIN      BUILTIN           4x 1GE(LAN) SFP, RJ45\n      Xcvr 0              NON-JNPR     I0608050004       SFP-1000BASE-BX10-U` },
+  "ACX1100": { target: "Midplane", raw: `Chassis                                PW0219280218      ACX1100\nMidplane         REV 08   650-062965   PW0219280218      ACX1100\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    3820 MB  USB DISK 2.0                           Nand Flash 0\nFEB 0                     BUILTIN      BUILTIN           Forwarding Engine Processor\nFPC 0                     BUILTIN      BUILTIN           FPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           8x 1GE(LAN) RJ45\n    PIC 0                 BUILTIN      BUILTIN           8x 1GE(LAN) RJ45\n  MIC 1                   BUILTIN      BUILTIN           4x 1GE(LAN) SFP, RJ45\n    PIC 1                 BUILTIN      BUILTIN           4x 1GE(LAN) SFP, RJ45` },
+  "ACX2100": { target: "Midplane", raw: `Chassis                                PY0213220029      ACX2100\nMidplane         REV 06   650-047694   PY0213220029      ACX2100\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    7632 MB  USB DISK 2.0                           Nand Flash 0\nFEB 0                     BUILTIN      BUILTIN           Forwarding Engine Processor` },
+  "ACX2200": { target: "Midplane", raw: `Chassis                                PJ0220120025      ACX2200\nMidplane         REV 08   650-062886   PJ0220120025      ACX2200\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    7640 MB  USB DISK 2.0                           Nand Flash 0\nFEB 0                     BUILTIN      BUILTIN           Forwarding Engine Processor\nFPC 0                     BUILTIN      BUILTIN           FPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           4x 1GE(LAN) RJ45\n    PIC 0                 BUILTIN      BUILTIN           4x 1GE(LAN) RJ45\n  MIC 1                   BUILTIN      BUILTIN           4x 1GE(LAN) SFP, RJ45\n    PIC 1                 BUILTIN      BUILTIN           4x 1GE(LAN) SFP, RJ45\n  MIC 2                   BUILTIN      BUILTIN           2x 1GE(LAN) SFP\n    PIC 2                 BUILTIN      BUILTIN           2x 1GE(LAN) SFP\n  MIC 3                   BUILTIN      BUILTIN           2x 10GE(LAN) SFP+\n    PIC 3                 BUILTIN      BUILTIN           2x 10GE(LAN) SFP+` },
+  "ACX4000": { target: "Midplane", raw: `Chassis                                JR0219230007      ACX4000\nMidplane         REV 10   650-062967   JR0219230007      ACX4000\nPEM 0            REV 03   740-038813   1DSD3526104       DC Power Entry Module\nPEM 1            REV 03   740-038813   1DSD3164437       DC Power Entry Module\nRouting Engine            BUILTIN      BUILTIN           Routing Engine\n  da0    7640 MB  USB DISK 2.0                           Nand Flash 0\nFEB 0                     BUILTIN      BUILTIN           Forwarding Engine Processor\nFPC 0                     BUILTIN      BUILTIN           FPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           8x 1GE(LAN) SFP, RJ45\n    PIC 0                 BUILTIN      BUILTIN           8x 1GE(LAN) SFP, RJ45\n  MIC 1                   BUILTIN      BUILTIN           2x 1GE(LAN) SFP\n    PIC 1                 BUILTIN      BUILTIN           2x 1GE(LAN) SFP\n  MIC 2                   BUILTIN      BUILTIN           2x 10GE(LAN) SFP+\n    PIC 2                 BUILTIN      BUILTIN           2x 10GE(LAN) SFP+\nFPC 1                     BUILTIN      BUILTIN           FPC BUILTIN\n  MIC 0          REV 11   650-037910   JK0215201950      6x 1GE(LAN) SFP, RJ45\n    PIC 0                 650-037910   JK0215201950      6x 1GE(LAN) SFP, RJ45\n  MIC 1          REV 11   650-037910   JK0215202036      6x 1GE(LAN) SFP, RJ45\n    PIC 1                 650-037910   JK0215202036      6x 1GE(LAN) SFP, RJ45\n      Xcvr 0     A01  A   NON-JNPR     FB92005142        SFP-LX10\n      Xcvr 5              NON-JNPR     EA203800013188    SFP-LX10\nFan Tray 0       06       660-037759   JV0215221940      Fan Tray` },
+  "ACX5048": { target: "Chassis", raw: `Chassis                                WB3119340370      ACX5048\nPseudo CB 0\nRouting Engine 0          BUILTIN      BUILTIN           ACX5K Routing Engine\n  ad0    1293 MB  QEMU HARDDISK        QM00001           Hard Disk\n  ad1    4095 MB  QEMU HARDDISK        QM00002           Hard Disk\n  ad2     511 MB  QEMU HARDDISK        QM00003           Hard Disk\n  ad3    1023 MB  QEMU HARDDISK        QM00004           Hard Disk\n  usb1 (addr 1)  product 0x0000 0      vendor 0x0000     uhub1\n  usb1 (addr 2)  product 0x0020 32     vendor 0x8087     uhub2\nFPC 0            REV 18   650-066414   WB3119340370      ACX5048\n  CPU                     BUILTIN      BUILTIN           FPC CPU\n  PIC 0                   BUILTIN      BUILTIN           48x10G-6x40G\nPower Supply 0   REV 04   740-041741   1GA29342974       JPSU-650W-AC-AFO\nPower Supply 1   REV 04   740-041741   1GA29342972       JPSU-650W-AC-AFO\nFan Tray 0                                               ACX5K Fan Tray 0, Front to Back Airflow - AFO\nFan Tray 1                                               ACX5K Fan Tray 1, Front to Back Airflow - AFO\nFan Tray 2                                               ACX5K Fan Tray 2, Front to Back Airflow - AFO\nFan Tray 3                                               ACX5K Fan Tray 3, Front to Back Airflow - AFO\nFan Tray 4                                               ACX5K Fan Tray 4, Front to Back Airflow – AFO` },
+  "ACX5096": { target: "Chassis", raw: `Chassis                                WC3715170097      ACX5096\nPseudo CB 0\nRouting Engine 0          BUILTIN      BUILTIN           ACX5K Routing Engine\n  ad0    1293 MB  QEMU HARDDISK        QM00001           Hard Disk\n  ad1    4095 MB  QEMU HARDDISK        QM00002           Hard Disk\n  ad2     511 MB  QEMU HARDDISK        QM00003           Hard Disk\n  ad3    1023 MB  QEMU HARDDISK        QM00004           Hard Disk\n  usb1 (addr 1)  product 0x0000 0      vendor 0x0000     uhub1\n  usb1 (addr 2)  product 0x0020 32     vendor 0x8087     uhub2\nFPC 0            REV 04   650-060550   WC3715170097      ACX5096\n  CPU                     BUILTIN      BUILTIN           FPC CPU\n  PIC 0                   BUILTIN      BUILTIN           96x10G-8x40G\nPower Supply 0   REV 02   740-053352   1GD15120396       JPSU-850W-AC-AFO\nPower Supply 1   REV 02   740-053352   1GD15120398       JPSU-850W-AC-AFO\nFan Tray 0                                               ACX5K Fan Tray 0, Front to Back Airflow - AFO\nFan Tray 1                                               ACX5K Fan Tray 1, Front to Back Airflow - AFO\nFan Tray 2                                               ACX5K Fan Tray 2, Front to Back Airflow - AFO` },
+  "ACX5448": { target: "Chassis", raw: `Chassis                                XW0219040070      ACX5448\nMidplane         REV 07   650-077913   XW0219040070      ACX5448\nPEM 0            REV 03   740-070749   1F188401055       JPSU-650W-AC-AO\nPEM 1            REV 03   740-070749   1F188401115       JPSU-650W-AC-AO\nRouting Engine 0          BUILTIN      BUILTIN           RE-ACX-5448\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 32768 MB                                         Virtio Block Disk\n  ada0    128 MB  QEMU                 QM00002           Virtio Block Disk\nDFEB\nFPC 0                     BUILTIN      BUILTIN           FPC BUILTIN\n  MIC 0                   BUILTIN      BUILTIN           48x1GE/48x10GE\n    PIC 0                 BUILTIN      BUILTIN           48x1GE/48x10GE\n  MIC 1                   BUILTIN      BUILTIN           16x10/25GE 4x40/100GE\n    PIC 1                 BUILTIN      BUILTIN           16x10/25GE 4x40/100GE\nFan Tray 0                                               Fan Tray ACX5448 0, Front to Back Airflow - AFO\nFan Tray 1                                               Fan Tray ACX5448 1, Front to Back Airflow - AFO\nFan Tray 2                                               Fan Tray ACX5448 2, Front to Back Airflow - AFO\nFan Tray 3                                               Fan Tray ACX5448 3, Front to Back Airflow - AFO\nFan Tray 4                                               Fan Tray ACX5448 4, Front to Back Airflow - AFO\nFan Tray 5                                               Fan Tray ACX5448 5, Front to Back Airflow – AFO` },
+  "ACX6360-OR": { target: "FPC 0", raw: `Chassis                                DX267             JNP6360 [ACX6360-OR]\nPseudo CB 0\nRouting Engine 0          BUILTIN      BUILTIN           RE-ACX6360-OR\n  vtbd0 17408 MB                                         Virtio Block Disk\n  vtbd1 15360 MB                                         Virtio Block Disk\n  ada0    127 MB  QEMU HARDDISK        QM00002           Emulated IDE Disk\nFPC 0            REV 44   750-075975   BCAP1610          JNP6360-CHAS\n  CPU            REV 19   711-068842   BCAP1672          JNP10001-CPU\n  PIC 0                   BUILTIN      BUILTIN           20X100G\n  PIC 1          REV 07   711-072388   BCAP1627          8x200GE DWDM CFP2-DCO\nPower Supply 0   REV 04   740-053352   1GD17210781       JPSU-850W-AC-AFO\nPower Supply 1   REV 04   740-053352   1GD17210839       JPSU-850W-AC-AFO\nFan Tray 0                                               ACX6360-OR Fan Controller 0, Front to Back Airflow - AFO\nFan Tray 1                                               ACX6360-OR Fan Controller 1, Front to Back Airflow - AFO\nFan Tray 2                                               ACX6360-OR Fan Controller 2, Front to Back Airflow - AFO\nFan Tray 3                                               ACX6360-OR Fan Controller 3, Front to Back Airflow - AFO\nFan Tray 4                                               ACX6360-OR Fan Controller 4, Front to Back Airflow - AFO` },
+  "ACX7020-EVO": { target: "Chassis", raw: `Chassis                                HU3925AX0305      JNP7020_AC [ACX7020_AC]\nPSM 0                     BUILTIN      BUILTIN           JPSU-220W-AC\nPSM 1                     BUILTIN      BUILTIN           JPSU-220W-AC\nRouting Engine 0 REV 11   650-179212   HU3925AX0305      RE-ACX-7020\n  mmcblk0 38000 MB  MMC                10230161          eMMC Disk\n  sda   61991 MB  DataTraveler 3.00000	Q\\x16fASolid 0000000005\\x06\\x18 USB Disk\nCB 0                      BUILTIN      BUILTIN           ACX7020 Control Board\nFPC 0                     BUILTIN      BUILTIN           ACX7020-FPC\n  PIC 0                   BUILTIN      BUILTIN           MRATE- 4xSFP28 + 16xSFP+\nFan Tray 0                BUILTIN      BUILTIN           ACX7020 Fan, Right to Left Airflow - AFO` },
+  "ACX7024-EVO": { target: "Chassis", raw: `Chassis                                FL1823AN0081      JNP7024 [ACX7024]\nPSM 0            REV 03   740-134837   1F35D030622       JPSU-400W-AC-AFI\nPSM 1            REV 03   740-134837   1F35D030752       JPSU-400W-AC-AFI\nRouting Engine 0 REV 09   650-136135   FL1823AN0081      RE-ACX-7024\n  mmcblk0 38000 MB  MMC                141404f3          eMMC Disk\nCB 0                      BUILTIN      BUILTIN           Control Board\nFPC 0                     BUILTIN      BUILTIN           ACX7024-FPC\n  PIC 0                   BUILTIN      BUILTIN           MRATE- 24xSFP28 + 4xQSFP\nFan Tray 0                BUILTIN      BUILTIN           ACX7024 Fan, Front to Back Airflow - AFO` },
+  "ACX7024X-EVO": { target: "Chassis", raw: `Chassis                                GC0524AN0125      JNP7024X [ACX7024X]\nPSM 0            REV 04   740-134837   1F35D491743       JPSU-400W-AC-AFI\nPSM 1            REV 04   740-134837   1F35D490452       JPSU-400W-AC-AFI\nRouting Engine 0 REV 03   650-170107   GC0524AN0125      RE-ACX-7024X\n  mmcblk0 38000 MB  MMC                132101fa          eMMC Disk\nCB 0                      BUILTIN      BUILTIN           Control Board\nFPC 0                     BUILTIN      BUILTIN           ACX7024X-FPC\n  PIC 0                   BUILTIN      BUILTIN           MRATE- 24xSFP28 + 4xQSFP\nFan Tray 0                BUILTIN      BUILTIN           ACX7024X Fan, Front to Back Airflow - AFO` },
+  "ACX710": { target: "Chassis", raw: `Chassis                                TU8SA87841        ACX710\nMidplane         REV 11   650-103474   TU8SA87841        ACX710DC\nPseudo CB 0\nRouting Engine 0          BUILTIN      BUILTIN           RE-ACX710\n  flash/s    64 MB  s25fl512s                            Virtio Block Disk\n  usb0 (addr 0.1) EHCI root HUB 0      Generic           uhub0\nFPC 0                     BUILTIN      BUILTIN           FPC-BUILTIN\n  CPU                     BUILTIN      BUILTIN           FPC CPU\n  MIC 0                   BUILTIN      BUILTIN           ACX710 24x1GE/24x10GE SFP MIC\n    PIC 0                 BUILTIN      BUILTIN           ACX710 24x1GE/24x10GE SFP MIC\n  MIC 1                   BUILTIN      BUILTIN           ACX710 16x10/25GE 4x40/100GE SFP MIC\n    PIC 1                 BUILTIN      BUILTIN           ACX710 16x10/25GE 4x40/100GE SFP MIC\nPower Supply 0   REV 1                 TU8XCU8847R       Assy,Pwr Sply,DC Feed A,B, Airflow out\nFan Tray 0       REV 1                 CE5100GG4SB       Fan Module, Airflow Out (AFO)` },
+  "ACX7100-32C-EVO": { target: "Chassis", raw: `Chassis                                YX3623360079      JNP7100-32C [ACX7100-32C]\nPSM 0            REV 05   740-085431   1ED7D184602       PSU 1600W AC, Front to Back Airflow\nPSM 1            REV 05   740-085431   1ED7D184388       PSU 1600W AC, Front to Back Airflow\nRouting Engine 0 REV 10   611-112446   YY3623370143      RE-JNP-7100\n  sda   100030 MB  SFSA100GM2AK4TO-    0000602310909500012B Solid State Disk\n  sdb   100030 MB  SFSA100GM2AK4TO-    000060231090950000F8 Solid State Disk\nCB 0             REV 18   650-113148   YX3623360079      Control Board\nFPC 0                     BUILTIN      BUILTIN           ACX7100-32C\n  PIC 0                   BUILTIN      BUILTIN           MRATE- 32xQSFP-DD + 4xQSFP56-DD\nFan Tray 0                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 1                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 2                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 3                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 4                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 5                                               JNP7100 Fan Tray, Front to Back Airflow – AFO` },
+  "ACX7100-48L": { target: "Chassis", raw: `Chassis                                YW3623480025      JNP7100-48L [ACX7100-48L]\nPSM 0            REV 05   740-085431   1ED7D184671       PSU 1600W AC, Front to Back Airflow\nPSM 1            REV 05   740-085431   1ED7D184873       PSU 1600W AC, Front to Back Airflow\nRouting Engine 0 REV 10   611-112446   YY3623480023      RE-JNP-7100\n  sda   100030 MB  SFSA100GM2AK4TO-    0000602328009A000069 Solid State Disk\n  sdb   100030 MB  SFSA100GM2AK4TO-    0000602328009A000000 Solid State Disk\n  sdc   32027 MB  Patriot Memory       \\x1z                 USB Disk\nCB 0             REV 14   650-113149   YW3623480025      Control Board\nFPC 0                     BUILTIN      BUILTIN           ACX7100-48L\n  PIC 0                   BUILTIN      BUILTIN           MRATE- 48xSFP56 + 6xQSFP56-DD\n    Xcvr 0       REV 01   740-031980   A1LAK7Y           SFP+-10G-SR\n    Xcvr 2       REV 01   740-140352   1W1TT8AA2609N     SFP+-10G-LR\n    Xcvr 12      REV 01   740-031980   A1MA8RC           SFP+-10G-SR\n    Xcvr 24      REV 01   740-140352   1W1TT8AA2606V     SFP+-10G-LR\n    Xcvr 36      REV 01   740-140352   1W1TT8AA260FU     SFP+-10G-LR\nFan Tray 0                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 1                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 2                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 3                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 4                                               JNP7100 Fan Tray, Front to Back Airflow - AFO\nFan Tray 5                                               JNP7100 Fan Tray, Front to Back Airflow – AFO` },
+  "ACX7332-EVO": { target: "Chassis", raw: `Chassis                                JN5F013B9ACB      ACX7332\nPSM 0            REV 02   740-151172   1F41D370058       ACX7300-2200W-DC-AFI\nPSM 1            REV 02   740-151172   1F41D370305       ACX7300-2200W-DC-AFI\nRouting Engine 0 REV 18   750-148015   EBBA5059          ACX7300-RE\n  sda   100030 MB  SFSA100GM2AK4TO-    0000602279749500008C Solid State Disk\nRouting Engine 1 REV 18   750-148015   EBBB6928          ACX7300-RE\n  sda   100030 MB  SFSA100GM2AK4TO-    00006022797297000050 Solid State Disk\nCB 0             REV 17   750-148524   EBBD8994          Control Board\nFPC 0                     BUILTIN      BUILTIN           ACX7332-FPC\n  PIC 0                   BUILTIN      BUILTIN           32xSFP28+8xQSFP28\nFPC 1            REV 19   750-148019   EBBA4495          ACX7300-2CD4C\n  PIC 0                   BUILTIN      BUILTIN           2xQSFPDD+4QSFP28\nFTC 0            REV 12   750-151190   EBBD7229          Fan Tray Controller\nFan Tray 0                                               ACX7300-FAN-AFO\nFan Tray 1                                               ACX7300-FAN-AFO\nFan Tray 2                                               ACX7300-FAN-AFO\nFan Tray 3                                               ACX7300-FAN-AFO\nFEB 0            REV 38   750-149734   EBBE4571          ACX7332-FEB` },
+  "ACX7348-EVO": { target: "CB 0", raw: `Chassis                                JN1272999ACA      ACX7348\nPSM 0            REV 02   740-151172   1F41E470284       ACX7300-2200W-DC-AFI\nPSM 1            REV 02   740-151172   1F41F010451       ACX7300-2200W-DC-AFI\nRouting Engine 1 REV 19   750-148015   EBBV6704          ACX7300-RE\n  sda   100030 MB  SFSA100GM2AK4TO-    0000602492829A000040 Solid State Disk\nCB 0             REV 19   750-148524   EBBS7754          Control Board\nFPC 0                     BUILTIN      BUILTIN           ACX7348-FPC\n  PIC 0                   BUILTIN      BUILTIN           48xSFP28+8xQSFP28\nFPC 1            REV 21   750-148019   EBBS4147          ACX7300-2CD4C\n  PIC 0                   BUILTIN      BUILTIN           2xQSFPDD+4QSFP28\nFPC 2            REV 21   750-148019   EBBS4164          ACX7300-2CD4C\n  PIC 0                   BUILTIN      BUILTIN           2xQSFPDD+4QSFP28\nFTC 0            REV 12   750-151190   EBBS7112          Fan Tray Controller\nFan Tray 0                                               ACX7300-FAN-AFO\nFan Tray 1                                               ACX7300-FAN-AFO\nFan Tray 2                                               ACX7300-FAN-AFO\nFan Tray 3                                               ACX7300-FAN-AFO\nFEB 0            REV 51   750-149789   EBBS7618          ACX7348-FEB` },
+  "ACX7509-EVO": { target: "Midplane 0", raw: `Chassis                                JN5ED5856JHA      ACX7509\nMidplane 0       REV 20   750-111095   EABB5387          ACX7509 Midplane\nPSM 0            REV 04   740-073766   1GE3C414442       DC AFO 3000W PSU\nPSM 1            REV 04   740-073766   1GE3C414531       DC AFO 3000W PSU\nPSM 2            REV 04   740-073766   1GE3C253488       DC AFO 3000W PSU\nPSM 3            REV 04   740-073766   1GE3C414441       DC AFO 3000W PSU\nRouting Engine 0          BUILTIN      BUILTIN           ACX7509-RE\n  sda   100030 MB  DGM28-B56M71EC1Q    YCA12111150140041 Solid State Disk\n  sdb   100030 MB  DGM28-B56M71EC1Q    YCA12111150140040 Solid State Disk\nRouting Engine 1          BUILTIN      BUILTIN           ACX7509-RE\n  sda   100030 MB  DGM28-B56M71EC1Q    YCA12204190440140 Solid State Disk\n  sdb   100030 MB  DGM28-B56M71EC1Q    YCA12204190440141 Solid State Disk\nCB 0             REV 18   750-123768   EABB9980          Control Board\nCB 1             REV 18   750-123768   EABC0213          Control Board\nFPC 0            REV 21   750-110070   EABB5198          JNP-FPC-16C\n  PIC 0                   BUILTIN      BUILTIN           16x100G-QSFP\nFPC 2            REV 21   750-110070   EABB5031          JNP-FPC-16C\n  PIC 0                   BUILTIN      BUILTIN           16x100G-QSFP\nFPC 6            REV 19   750-120787   EBBJ7557          JNP-FPC-20Y\n  PIC 0                   BUILTIN      BUILTIN           20x1/10/25/50-SFP56\nFPC 7            REV 19   750-120787   EBBK7431          JNP-FPC-20Y\n  PIC 0                   BUILTIN      BUILTIN           20x1/10/25/50-SFP56\nFan Tray 0       REV 14   750-111810   CASJ4596          Fan Tray/Controller AFO\nFan Tray 1       REV 14   750-111810   CASJ4514          Fan Tray/Controller AFO\nFEB 0            REV 18   750-110560   CASN6793          Q2C Forwarding Engine Board\nFEB 1            REV 18   750-110560   CASN5145          Q2C Forwarding Engine Board` }
+};
+
+
+// --- Absolute Column Width Engine ---
+function generateSecureTerminal(rawLines, targetItem) {
+  const lineArray = rawLines.split('\n');
+  let finalHtml = "Hardware inventory:\nItem             Version  Part number  Serial number     Description\n";
+  
+  lineArray.forEach(line => {
+    if (!line || line.trim() === '' || line.startsWith("Hardware inventory:") || line.startsWith("Item ") || line.startsWith("> show") || line.startsWith("root@")) return;
+    
+    let extractedItem = line.substring(0, 17).trim();
+    let isTargetLine = (extractedItem === targetItem);
+    
+    let pLine = line.padEnd(57, ' ');
+    let prefix = pLine.substring(0, 39);
+    let snField = pLine.substring(39, 57);
+    let descField = pLine.substring(57);
+
+    let cleanSn = snField.trim();
+    let newSnField = snField; 
+
+    const exclusions = ['BUILTIN', 'NON-JNPR', 'QEMU', 'Generic', 'Intel', '0x8086'];
+    let isSpecial = exclusions.includes(cleanSn) || cleanSn.startsWith('QM') || cleanSn.startsWith('Virtio') || cleanSn.length < 4 || cleanSn.includes('x');
+
+    if (cleanSn !== '' && !isSpecial) {
+       if (isTargetLine) {
+          newSnField = '<span class="hl-sn">[TARGET_S/N]</span>' + ' '.repeat(Math.max(0, 18 - 12));
+       } else {
+          newSnField = '<span class="mask-sn">***********</span>' + ' '.repeat(Math.max(0, 18 - 11));
+       }
+    } else if (isTargetLine && cleanSn === '') {
+       newSnField = '<span class="hl-sn">[TARGET_S/N]</span>' + ' '.repeat(Math.max(0, 18 - 12));
+    }
+
+    let securedLine = prefix + newSnField + descField;
+
+    if (isTargetLine) {
+      finalHtml += `<span class="hl-target">${securedLine}</span>\n`;
+    } else {
+      finalHtml += securedLine + '\n';
+    }
+  });
+  return finalHtml;
+}
+
+// --- Dynamic Sidebar Infrastructure ---
+const container = document.getElementById('accordion-container');
+const searchInput = document.getElementById('searchInput');
+const emptyState = document.getElementById('empty-state');
+const contentState = document.getElementById('content-state');
+
+function renderSidebar() {
+  container.innerHTML = '';
+  Object.keys(architectureDatabase).forEach((family) => {
+    const acc = document.createElement('div');
+    acc.className = 'accordion';
+    
+    const hdr = document.createElement('div');
+    hdr.className = 'acc-header';
+    hdr.innerHTML = `<span>${family}</span><div class="acc-icon"></div>`;
+    
+    // Auto-contract other accordions when this one opens
+    hdr.onclick = () => {
+      const isOpen = acc.classList.contains('open');
+      document.querySelectorAll('.accordion').forEach(a => a.classList.remove('open'));
+      if (!isOpen) {
+        acc.classList.add('open');
+      }
+    };
+    
+    const content = document.createElement('div');
+    content.className = 'acc-content';
+    const inner = document.createElement('div');
+    inner.className = 'acc-content-inner';
+
+    const junosDevices = architectureDatabase[family]["Junos OS"];
+    if (junosDevices && junosDevices.length > 0) {
+      const subTitle = document.createElement('div');
+      subTitle.className = 'subcat-title';
+      subTitle.textContent = 'Junos OS';
+      inner.appendChild(subTitle);
+
+      const list = document.createElement('ul');
+      list.className = 'device-list';
+      junosDevices.forEach(dev => {
+        const li = document.createElement('li');
+        li.textContent = dev;
+        li.onclick = () => selectDevice(dev, li, "Junos OS");
+        list.appendChild(li);
+      });
+      inner.appendChild(list);
+    }
+
+    const evoDevices = architectureDatabase[family]["Junos OS Evolved"];
+    if (evoDevices && evoDevices.length > 0) {
+      const subTitle = document.createElement('div');
+      subTitle.className = 'subcat-title';
+      subTitle.textContent = 'Junos OS Evolved';
+      inner.appendChild(subTitle);
+
+      const list = document.createElement('ul');
+      list.className = 'device-list';
+      evoDevices.forEach(dev => {
+        const li = document.createElement('li');
+        li.textContent = dev;
+        li.onclick = () => selectDevice(dev, li, "Junos OS Evolved");
+        list.appendChild(li);
+      });
+      inner.appendChild(list);
+    }
+    
+    content.appendChild(inner);
+    acc.appendChild(hdr);
+    acc.appendChild(content);
+    container.appendChild(acc);
+  });
+}
+
+// --- Selection Routing & Authorization Logic ---
+function applyAuthorizationLogic(deviceName, osType) {
+  const reqLevel = getRequiredLevel(deviceName);
+  const isAuthorized = currentRole >= reqLevel;
+
+  // Render Authorization Badges
+  const b1 = document.getElementById('badge-L1');
+  const b2 = document.getElementById('badge-L2');
+  const b3 = document.getElementById('badge-L3');
+  
+  b1.className = (reqLevel <= 1) ? 'auth-badge authorized' : 'auth-badge unauthorized';
+  b2.className = (reqLevel <= 2) ? 'auth-badge authorized' : 'auth-badge unauthorized';
+  b3.className = (reqLevel <= 3) ? 'auth-badge authorized' : 'auth-badge unauthorized';
+
+  // Apply Lock Overlay
+  const lockOverlay = document.getElementById('auth-lock');
+  const secureWrapper = document.getElementById('secure-wrapper');
+  
+  if(isAuthorized) {
+    lockOverlay.style.display = 'none';
+    secureWrapper.classList.remove('locked');
+  } else {
+    lockOverlay.style.display = 'flex';
+    document.getElementById('lock-req-badge').textContent = `Requires L${reqLevel} Access`;
+    secureWrapper.classList.add('locked');
+  }
+
+  // Populate Content
+  const badge = document.getElementById('detail-badge');
+  const instr = document.getElementById('detail-instruction');
+  const term = document.getElementById('term-body');
+
+  badge.textContent = osType;
+  badge.className = osType.includes("Evolved") ? "device-badge evo-badge" : "device-badge";
+
+  const record = componentRecords[deviceName];
+  if (record) {
+    let customMsg = record.comment ? `<br><span style="color:var(--amber); font-weight:500;">${record.comment}</span>` : "";
+    instr.innerHTML = `For the <strong>${deviceName}</strong> device, you must use the Serial Number associated with <strong>${record.target}</strong> to raise the RMA for the chassis.${customMsg}`;
+    term.innerHTML = generateSecureTerminal(record.raw, record.target);
+  } else {
+    instr.innerHTML = `For the <strong>${deviceName}</strong> device, verification mapping is pending update. Review configuration architecture below.`;
+    term.innerHTML = `<span style="color:#64748B;">No chassis inventory profile loaded for ${deviceName}.</span>`;
+  }
+}
+
+function selectDevice(deviceName, listItemElement, osType) {
+  document.querySelectorAll('.device-list li').forEach(el => el.classList.remove('active'));
+  if (listItemElement) listItemElement.classList.add('active');
+  
+  currentSelectedDevice = deviceName;
+  currentOS = osType;
+
+  emptyState.style.display = 'none';
+  contentState.style.display = 'block';
+  contentState.style.animation = 'none';
+  contentState.offsetHeight; 
+  contentState.style.animation = 'fadeUp 0.4s var(--ease) forwards';
+
+  document.getElementById('detail-title').textContent = deviceName;
+
+  applyAuthorizationLogic(deviceName, osType);
+}
+
+// --- Search Logic ---
+searchInput.addEventListener('input', (e) => {
+  const query = e.target.value.toLowerCase();
+  document.querySelectorAll('.accordion').forEach(acc => {
+    const items = acc.querySelectorAll('li');
+    let hasMatch = false;
+    items.forEach(li => {
+      if (li.textContent.toLowerCase().includes(query)) {
+        li.style.display = 'flex';
+        hasMatch = true;
+      } else {
+        li.style.display = 'none';
+      }
+    });
+    if (query !== '' && hasMatch) {
+      acc.classList.add('open');
+      acc.style.display = 'block';
+    } else if (query === '') {
+      acc.classList.remove('open');
+      acc.style.display = 'block';
+    } else if (!hasMatch) {
+      acc.style.display = 'none';
+    }
+  });
+});
+
+renderSidebar();
+// Accordions are left intentionally closed on initial load.
+</script>
+</body>
+</html>

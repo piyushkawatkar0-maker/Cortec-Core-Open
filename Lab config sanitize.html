@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab Config Sanitizer - Elite Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* LIGHT MODE (Default) */
+  --bg: #F4F7FA; --surface: rgba(255, 255, 255, 0.85); --surface-solid: #FFFFFF; --surface-hover: #FAFAFA;
+  --border: rgba(203, 213, 225, 0.8); --ink: #0F172A; --ink-muted: #64748B;
+  --purple: #7C3AED; --purple-glow: rgba(124, 58, 237, 0.15); --purple-lt: #F3E8FF;
+  --green: #10B981; --green-bg: #D1FAE5; --red: #EF4444; --red-bg: #FEE2E2;
+  --amber: #F59E0B; --amber-bg: #FEF3C7;
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.08); --sh-lift: 0 20px 40px -10px rgba(124, 58, 237, 0.15);
+  --r: 20px; --sans: 'Outfit', sans-serif; --mono: 'JetBrains Mono', monospace;
+}
+
+body.dark-theme {
+  /* NOC DARK MODE */
+  --bg: #020617; --surface: rgba(15, 23, 42, 0.75); --surface-solid: #0F172A; --surface-hover: #1E293B;
+  --border: rgba(51, 65, 85, 0.8); --ink: #F8FAFC; --ink-muted: #94A3B8;
+  --purple: #0EA5E9; --purple-glow: rgba(14, 165, 233, 0.15); --purple-lt: rgba(14, 165, 233, 0.1);
+  --green-bg: rgba(16, 185, 129, 0.1); --red-bg: rgba(239, 68, 68, 0.1); --amber-bg: rgba(245, 158, 11, 0.1);
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.5); --sh-lift: 0 20px 40px -10px rgba(14, 165, 233, 0.2);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background-color: var(--bg); color: var(--ink); font-family: var(--sans); min-height: 100vh; overflow-x: hidden; overflow-y: auto; transition: background-color 0.4s ease, color 0.4s ease; scroll-behavior: smooth; }
+body { padding: 40px; }
+
+/* Animated Flowing Liquid Background */
+.bg-mesh { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; transition: all 0.4s ease; background: radial-gradient(circle at 15% 50%, var(--purple-glow), transparent 40%), radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.06), transparent 40%), radial-gradient(circle at 50% 80%, rgba(59, 130, 246, 0.06), transparent 40%); background-size: 200% 200%; animation: ambientShift 20s ease-in-out infinite alternate; }
+@keyframes ambientShift { 0% { background-position: 0% 50%; transform: scale(1); } 100% { background-position: 100% 50%; transform: scale(1.05); } }
+
+/* Premium Cinematic Transition */
+#page-transition { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 999999; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pt-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateY(100%); will-change: transform; }
+.pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+.pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+.pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+
+.pt-logo { position: relative; z-index: 10; display: flex; align-items: center; gap: 16px; font-family: var(--sans); font-size: 48px; font-weight: 800; color: #fff; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0; transform: scale(0.9); transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.pt-logo em { color: transparent; font-style: normal; background: linear-gradient(135deg, #e9d5ff, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(168, 85, 247, 0.4); }
+
+#page-transition.is-loading { pointer-events: all; }
+#page-transition.is-loading .pt-panel { transform: translateY(0); transition: none; }
+#page-transition.is-loading .pt-logo { opacity: 1; transform: scale(1); transition: none; }
+
+#page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-loaded .pt-logo { opacity: 0; transform: scale(1.1); transition: opacity 0.3s ease, transform 0.4s ease; }
+
+#page-transition.is-leaving { pointer-events: all; }
+#page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-leaving .pt-logo { opacity: 1; transform: scale(1); transition: opacity 0.3s ease 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s; }
+
+/* Inline Cortex Back Button */
+.cortex-back-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface-solid); padding: 8px 16px; border-radius: 100px; border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.05); color: var(--ink); text-decoration: none; font-family: var(--sans); font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0; }
+.cortex-back-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(147, 51, 234, 0.2); color: var(--purple); border-color: var(--purple); }
+
+/* UI Headers and Layout */
+header { margin-bottom: 32px; border-bottom: 1px solid var(--border); padding-bottom: 16px; display: flex; align-items: center; justify-content: space-between; max-width: 1400px; margin-left: auto; margin-right: auto; transition: border-color 0.4s; }
+h1 { font-size: 34px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; display: flex; align-items: center; gap: 12px; transition: color 0.4s; margin:0; }
+h1 em { background: linear-gradient(135deg, var(--purple), #3B82F6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-style: normal; }
+
+.header-controls { display: flex; align-items: center; gap: 16px; }
+.header-badge { font-family: var(--mono); font-size: 11px; padding: 6px 12px; background: var(--purple-lt); border: 1px solid var(--purple-glow); color: var(--purple); border-radius: 100px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; transition: all 0.4s;}
+.theme-toggle { background: var(--surface-solid); border: 1px solid var(--border); color: var(--ink); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+.theme-toggle:hover { transform: rotate(15deg) scale(1.1); border-color: var(--purple); color: var(--purple); }
+
+.app-layout { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 32px; align-items: start; max-width: 1400px; margin: 0 auto; }
+main { min-width: 0; width: 100%; max-width: 100%; } 
+.sidebar-sticky { position: sticky; top: 40px; z-index: 100;} 
+
+.panel { background: var(--surface); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); border: 1px solid var(--border); border-radius: var(--r); padding: 24px; box-shadow: var(--sh-glass); transition: all 0.4s; }
+.file-drop-zone { border: 2px dashed var(--border); border-radius: 12px; padding: 40px 20px; text-align: center; background: rgba(124,58,237,0.02); cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); margin-bottom: 20px; }
+.file-drop-zone:hover { border-color: var(--purple); background: var(--purple-lt); transform: translateY(-4px); box-shadow: 0 12px 24px var(--purple-glow); }
+.file-drop-zone svg { width: 44px; height: 44px; color: var(--purple); margin-bottom: 12px; transition: transform 0.3s; }
+.file-drop-zone:hover svg { transform: scale(1.15) translateY(-2px); }
+.file-drop-zone p { font-size: 15px; font-weight: 700; color: var(--ink); }
+.file-drop-zone span { font-size: 12px; color: var(--ink-muted); display: block; margin-top: 4px; }
+#fileInput { display: none; }
+#file-status { margin-top: 10px; font-family: var(--mono); font-size: 12px; color: var(--green); display: none; text-align: center; font-weight: 600; margin-bottom: 15px; background: var(--green-bg); padding: 10px; border-radius: 8px; border: 1px solid rgba(16,185,129,0.3); animation: popIn 0.3s ease; }
+
+button.btn-primary { background: linear-gradient(135deg, var(--purple), #4F46E5); color: white; border: none; padding: 16px 24px; border-radius: 10px; font-family: var(--sans); font-weight: 700; font-size: 15px; cursor: pointer; width: 100%; transition: all 0.2s ease; box-shadow: 0 6px 20px var(--purple-glow); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+button.btn-primary:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 8px 25px var(--purple-glow); }
+button.btn-primary:active { transform: scale(0.97); }
+button.btn-primary:disabled { background: var(--surface-hover); color: var(--ink-muted); border: 1px solid var(--border); cursor: not-allowed; box-shadow: none; transform: none; filter: none;}
+
+button.btn-secondary { background: var(--surface-solid); color: var(--ink); border: 1px solid var(--border); padding: 10px 18px; border-radius: 8px; font-family: var(--sans); font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0;}
+button.btn-secondary:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-lt); }
+
+/* Loading Components */
+.loading-wrapper { display: none; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 50px 40px; box-shadow: var(--sh-glass); text-align: center; margin-bottom: 30px; position: relative; overflow: hidden; }
+.loading-wrapper::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background: linear-gradient(90deg, var(--purple), var(--green), #3B82F6); background-size: 200% 200%; animation: ambientShift 3s infinite; }
+.loading-title { font-size: 22px; font-weight: 800; color: var(--ink); margin-bottom: 12px; }
+.progress-container { width: 100%; height: 8px; background: var(--surface-hover); border-radius: 100px; overflow: hidden; margin: 24px 0; border: 1px solid var(--border); }
+.progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #3B82F6, var(--purple)); border-radius: 100px; transition: width 0.4s ease; position: relative; }
+.progress-bar::after { content: ''; position: absolute; top: 0; left: 0; bottom: 0; right: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent); animation: shimmer 1.2s infinite; }
+
+.tip-box { font-size: 13px; color: var(--ink); padding: 16px 24px; background: var(--amber-bg); border-radius: 12px; border-left: 4px solid var(--amber); font-weight: 500; font-family: var(--sans); margin-top: 24px; line-height: 1.5; }
+.tip-box code { font-family: var(--mono); background: rgba(0,0,0,0.05); padding: 2px 6px; border-radius: 4px; font-weight: 700; color: var(--ink); }
+
+/* Dashboard Layout */
+.dashboard { display: none; grid-template-columns: repeat(1, 1fr); gap: 24px; perspective: 1200px; overflow-x: hidden; padding-bottom: 40px; min-width: 0; width: 100%; }
+#step1-dashboard { display: none; }
+#step2-dashboard { display: none; }
+
+.card-wrapper { transform-style: preserve-3d; will-change: transform, opacity; min-width: 0; width: 100%; }
+.card { position: relative; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 28px; box-shadow: var(--sh-glass); display: flex; flex-direction: column; transition: box-shadow 0.4s, border-color 0.4s, background-color 0.4s; transform: translateZ(0); will-change: transform; min-width: 0; width: 100%; }
+.card.interactive { cursor: default; }
+.card.interactive:hover { border-color: var(--purple-glow); box-shadow: var(--sh-lift); }
+.card h2 { font-size: 13px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;}
+.card h2 .title-left { display: flex; align-items: center; gap: 8px; }
+.card h2 .title-left::before { content: '>'; color: var(--purple); font-family: var(--mono); font-size: 16px;}
+.card-header-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap;}
+
+/* Transitions */
+@keyframes slideOutLeft { 0% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(-40px) scale(0.97); } }
+@keyframes slideInRight { 0% { opacity: 0; transform: translateX(40px) scale(0.97); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+@keyframes slideOutRight { 0% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(40px) scale(0.97); } }
+@keyframes slideInLeft { 0% { opacity: 0; transform: translateX(-40px) scale(0.97); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+
+.exit-left { animation: slideOutLeft 0.35s cubic-bezier(0.4, 0, 0.2, 1) forwards !important; }
+.enter-right { animation: slideInRight 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards !important; }
+.exit-right { animation: slideOutRight 0.35s cubic-bezier(0.4, 0, 0.2, 1) forwards !important; }
+.enter-left { animation: slideInLeft 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards !important; }
+.fade-up-intro { animation: fadeSlideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards !important; opacity: 0; }
+
+/* Conflict Items */
+.conflict-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px; margin-bottom: 12px; background: var(--surface-hover); border: 1px solid var(--border); border-radius: 12px; transition: all 0.3s ease; cursor: pointer; user-select: none; }
+.conflict-row:hover { border-color: var(--purple); transform: translateX(6px); }
+.conflict-row.selected { background: var(--purple-lt); border-color: var(--purple); }
+.conflict-info { flex: 1; margin-left: 16px; pointer-events: none; min-width: 0;}
+.conflict-title { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 6px; display: flex; align-items: center; gap: 8px;}
+.conflict-reason { font-size: 12px; font-weight: 600; color: var(--red); background: var(--red-bg); padding: 4px 8px; border-radius: 6px; display: inline-block; margin-bottom: 6px;}
+.conflict-desc { font-size: 13px; color: var(--ink-muted); font-family: var(--sans); line-height: 1.4;}
+.conflict-extract { font-family: var(--mono); font-size: 11px; background: rgba(0,0,0,0.05); padding: 12px; border-radius: 6px; margin-top: 10px; color: var(--ink-muted); max-height: 160px; overflow-y: auto; overflow-x: auto; border: 1px solid var(--border); white-space: pre;}
+
+.chk-container { display: block; position: relative; padding-left: 24px; font-size: 22px; margin-top: 2px; pointer-events: none; }
+.chk-container input { position: absolute; opacity: 0; cursor: pointer; height: 0; width: 0; }
+.checkmark { position: absolute; top: 0; left: 0; height: 20px; width: 20px; background-color: var(--surface-solid); border: 2px solid var(--border); border-radius: 6px; transition: all 0.2s; }
+.conflict-row:hover input ~ .checkmark { border-color: var(--purple); }
+.chk-container input:checked ~ .checkmark { background-color: var(--purple); border-color: var(--purple); }
+.checkmark:after { content: ""; position: absolute; display: none; }
+.chk-container input:checked ~ .checkmark:after { display: block; }
+.chk-container .checkmark:after { left: 6px; top: 2px; width: 4px; height: 10px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+.status-pill { padding: 4px 10px; border-radius: 100px; font-size: 10px; font-weight: 800; text-transform: uppercase; display: inline-block; text-align: center; letter-spacing: 0.05em; border: 1px solid transparent; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+.status-err { background: var(--red-bg); color: var(--red); border-color: rgba(239, 68, 68, 0.2); }
+.status-warn { background: var(--amber-bg); color: var(--amber); border-color: rgba(245, 158, 11, 0.2); }
+
+/* Output & Terminal Renderers */
+.output-box { background: var(--ink); color: #A5B4FC; font-family: var(--mono); font-size: 13px; padding: 24px; border-radius: 12px; overflow-y: auto; overflow-x: auto; max-height: 600px; white-space: pre; border: 1px solid var(--border); box-shadow: inset 0 4px 20px rgba(0,0,0,0.3); line-height: 1.5; min-height: 300px; position: relative; width: 100%; min-width: 0;}
+
+.cyber-loader { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #020617; border-radius: 12px; padding: 30px; display: flex; flex-direction: column; justify-content: flex-end; z-index: 10; font-family: var(--mono); color: var(--purple); overflow: hidden; }
+.cyber-loader::after { content:''; position: absolute; top: 0; left: 0; right: 0; height: 100%; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(124, 58, 237, 0.05) 2px, rgba(124, 58, 237, 0.05) 4px); pointer-events: none; z-index: 11;}
+.cyber-header-scan { position: absolute; top: 30px; left: 30px; right: 30px; font-size: 11px; font-weight: 800; letter-spacing: 0.2em; border-bottom: 1px solid rgba(124,58,237,0.3); padding-bottom: 10px; color: #A5B4FC; display: flex; justify-content: space-between; z-index: 12;}
+.cyber-logs { display: flex; flex-direction: column; gap: 6px; z-index: 12; }
+.cyber-line { font-size: 12px; text-shadow: 0 0 5px rgba(124, 58, 237, 0.5); }
+.cyber-line.hl { color: var(--green); text-shadow: 0 0 5px var(--green); }
+.cyber-line.err { color: var(--red); text-shadow: 0 0 5px var(--red); }
+.cyber-progress-container { width: 100%; height: 4px; background: rgba(255,255,255,0.1); margin-top: 20px; border-radius: 2px; overflow: hidden; z-index: 12;}
+.cyber-progress-bar { height: 100%; width: 0%; background: var(--purple); box-shadow: 0 0 10px var(--purple); transition: width 0.1s linear; }
+
+.removed-log-box { background: var(--red-bg); border: 1px solid rgba(239, 68, 68, 0.3); padding: 24px; border-radius: 12px; margin-bottom: 24px; max-height: 500px; overflow-y: auto; overflow-x: auto; position: relative; min-height: 200px; width: 100%; min-width: 0; box-sizing: border-box;}
+.removed-log-title { font-family: var(--mono); font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 24px; color: var(--ink); display: flex; align-items: center; gap: 8px; position: relative; z-index: 15;}
+.removed-log-title::before { content: '>'; color: var(--red); font-weight: 800; font-size: 16px;}
+
+@keyframes dataStripReveal {
+    0% { opacity: 0; transform: translateX(-30px) scale(0.95); filter: contrast(3) brightness(2); }
+    70% { opacity: 0.8; transform: translateX(5px) scale(1.02); filter: contrast(1) brightness(1); }
+    100% { opacity: 1; transform: translateX(0) scale(1); filter: contrast(1) brightness(1); }
+}
+
+.removed-item-wrapper { opacity: 0; animation: dataStripReveal 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; will-change: transform, opacity, filter; margin-bottom: 20px; width: 100%; min-width: 0;}
+.removed-item-header { background: rgba(239, 68, 68, 0.15); border-left: 4px solid var(--red); padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-family: var(--sans); color: var(--ink); font-size: 13px; line-height: 1.5; white-space: normal; }
+.removed-item-header .badge { background: var(--red); color: white; padding: 2px 6px; border-radius: 4px; font-weight: 800; font-size: 11px; margin-right: 8px; display: inline-block; vertical-align: middle;}
+.removed-item-code { font-family: var(--mono); font-size: 12px; color: var(--red); padding: 16px; margin-bottom: 16px; white-space: pre; overflow-x: auto; background: rgba(0,0,0,0.05); border-radius: 6px; border: 1px solid rgba(239, 68, 68, 0.2); line-height: 1.4; width: 100%; box-sizing: border-box; }
+
+.highlight-removed { display: block; padding: 8px 12px; background: rgba(239, 68, 68, 0.15); border-left: 4px solid var(--red); color: var(--red); font-weight: 700; margin: 4px 0; border-radius: 4px; }
+
+@keyframes popIn { 0% { opacity: 0; transform: scale(0.9) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes fadeSlideUp { 0% { opacity: 0; transform: translateY(30px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes blinker { 50% { opacity: 0; } }
+@keyframes cyberReveal { 0% { filter: brightness(3) contrast(2); opacity: 0.5; transform: scale(0.98); } 100% { filter: brightness(1) contrast(1); opacity: 1; transform: scale(1); } }
+
+.blink { animation: blinker 1s linear infinite; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--purple); }
+</style>
+</head>
+<body>
+
+<svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Hexagon C Logo Gradients -->
+    <linearGradient id="rib1" x1="0%" y1="100%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+    <linearGradient id="rib2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+    <linearGradient id="rib3" x1="100%" y1="100%" x2="0%" y2="0%"> <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="c-core" x1="0%" y1="0%" x2="0%" y2="100%"> <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  </defs>
+</svg>
+
+<div id="page-transition" class="is-loading">
+  <div class="pt-panel pt-panel-3"></div>
+  <div class="pt-panel pt-panel-2"></div>
+  <div class="pt-panel pt-panel-1"></div>
+  <div class="pt-logo">
+      <svg viewBox="0 0 100 100" style="width: 56px; height: 56px; overflow: visible; filter: drop-shadow(0 0 10px rgba(56,189,248,0.5));">
+        <path d="M 11,27.5 L 50,5 L 89,27.5 L 76,35 L 50,20 L 24,35 Z" fill="url(#rib2)"/>
+        <path d="M 89,27.5 L 89,72.5 L 50,95 L 50,80 L 76,65 L 76,35 Z" fill="url(#rib3)"/>
+        <path d="M 50,95 L 11,72.5 L 11,27.5 L 24,35 L 24,65 L 50,80 Z" fill="url(#rib1)"/>
+        <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="#020617" />
+        <path d="M 68,38 L 50,27 L 32,38 L 32,62 L 50,73 L 68,62" fill="none" stroke="url(#c-core)" stroke-width="10" stroke-linejoin="miter" stroke-linecap="square" filter="drop-shadow(0 0 5px rgba(56,189,248,0.8))"/>
+      </svg>
+      Cortex <em>Core</em>
+  </div>
+</div>
+
+<div class="bg-mesh"></div>
+
+<header>
+  <div style="display: flex; align-items: center; gap: 20px;">
+    <a href="#" onclick="goBackToCore(event)" class="cortex-back-btn" title="Return to Cortex Core">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+    </a>
+    <h1>Lab Config <em>Sanitizer</em></h1>
+  </div>
+
+  <div class="header-controls">
+    <div class="header-badge">Conflict Resolution Engine</div>
+    <div class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
+    </div>
+  </div>
+</header>
+
+<div class="app-layout">
+  <div class="sidebar-sticky">
+    <aside class="panel">
+      <div class="file-drop-zone" onclick="document.getElementById('fileInput').click()">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+        <p>Upload Full RSI or Config</p>
+        <span>Select or drop .txt, .log, .rsi, .conf</span>
+      </div>
+      <input type="file" id="fileInput" accept=".txt,.log,.rsi,.conf" onchange="handleFileSelect(event)">
+      <div id="file-status"></div>
+      
+      <button class="btn-primary" id="scanBtn" onclick="runConflictScan()" disabled>Scan for Conflicts</button>
+    </aside>
+  </div>
+
+  <main>
+    <section id="loader" class="loading-wrapper">
+      <div class="loading-title" id="loadStage">Extracting Pure Configuration Block...</div>
+      <div class="progress-container"><div id="loadBar" class="progress-bar"></div></div>
+    </section>
+
+    <!-- STAGE 1: Checkbox Selection -->
+    <section id="step1-dashboard" class="dashboard">
+      <div class="card-wrapper" id="step1-wrapper"><div class="card interactive" id="step1-card">
+        <h2>
+          <div class="title-left">IDENTIFIED ACCESS CONFLICTS</div>
+          <span style="font-size:11px; color:var(--ink-muted); font-weight:500; text-transform:none; margin-left: 12px; padding: 4px 8px; background: var(--surface-hover); border-radius: 6px; border: 1px solid var(--border);">Checked = Strip Config, Unchecked = Keep Config</span>
+        </h2>
+        <div id="conflict-list"></div>
+        
+        <button class="btn-primary" id="generateBtn" onclick="goToStep2()" style="display:none; margin-top: 24px; padding: 20px; font-size: 16px;">
+          Sanitize & Generate Complete Output
+        </button>
+      </div></div>
+    </section>
+
+    <!-- STAGE 2: Results & Output -->
+    <section id="step2-dashboard" class="dashboard">
+      <div class="card-wrapper" id="step2-wrapper"><div class="card interactive" id="step2-card">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid var(--border);">
+          <h2 style="margin:0; border:none; padding:0;">
+            <div class="title-left">SANITIZATION RESULTS</div>
+          </h2>
+          <button class="btn-secondary" onclick="goToStep1()" style="font-size: 12px; padding: 8px 16px;">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+            Back to Selections
+          </button>
+        </div>
+
+        <!-- Removed Config Box with Built-In Loader -->
+        <div id="removed-log-container" class="removed-log-box" style="display:none;">
+            <div class="removed-log-title">SYS.LOG // FRAGMENT DELETION RECORD</div>
+            
+            <div id="removed-cyber-loader" class="cyber-loader" style="display:none; background: transparent; padding: 10px 0;">
+               <div class="cyber-logs" id="removed-cyber-logs" style="color: var(--red);"></div>
+               <div class="cyber-progress-container" style="background: rgba(239, 68, 68, 0.1);">
+                  <div class="cyber-progress-bar" id="removed-cyber-bar" style="background: var(--red); box-shadow: 0 0 10px var(--red);"></div>
+               </div>
+            </div>
+
+            <div id="removed-log-text" style="display:none;"></div>
+        </div>
+
+        <h2 style="margin-top: 10px; border-bottom: 2px solid var(--border); padding-bottom: 14px;">
+          <div class="title-left">FINAL SANITIZED CONFIGURATION</div>
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <button class="btn-secondary" onclick="copyToClipboard()" id="copyBtn">
+              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+              Copy Output
+            </button>
+            <button class="btn-secondary" onclick="toggleFormat()" id="formatToggleBtn" style="display:none;">Want complete config in Display Set format?</button>
+          </div>
+        </h2>
+        
+        <div class="output-box">
+          <div id="cyber-loader" class="cyber-loader" style="display:none;">
+             <div class="cyber-header-scan">
+                <span>ELITE.ENGINE // CONFIG.SANITIZER</span>
+                <span class="blink">_</span>
+             </div>
+             <div class="cyber-logs" id="cyber-logs"></div>
+             <div class="cyber-progress-container">
+                <div class="cyber-progress-bar" id="cyber-bar"></div>
+             </div>
+          </div>
+          <div id="output-display" style="display:none;"></div>
+        </div>
+
+        <div class="tip-box" id="bottomTip" style="display:none;">
+          💡 <strong>TIP:</strong> If you want to load the hierarchical configurations back to the router without converting them, use this command in configuration mode before pasting:<br><br>
+          <code>load merge relative terminal</code>
+        </div>
+
+      </div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+window.addEventListener('load', () => { 
+  const pt = document.getElementById('page-transition');
+  pt.classList.add('is-loaded');
+  pt.classList.remove('is-loading');
+  setTimeout(() => { pt.style.display = 'none'; }, 1000); 
+});
+
+function goBackToCore(e) { 
+  e.preventDefault(); 
+  const pt = document.getElementById('page-transition');
+  pt.style.display = 'flex';
+  void pt.offsetWidth;
+  pt.classList.remove('is-loaded');
+  pt.classList.add('is-leaving'); 
+  setTimeout(() => { 
+    if(window.history.length > 1) { window.history.back(); } 
+    else { window.location.href = 'index.html'; }
+  }, 900); 
+}
+
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    const pt = document.getElementById('page-transition');
+    pt.style.display = 'flex';
+    pt.classList.remove('is-leaving');
+    pt.classList.add('is-loaded');
+    setTimeout(() => { pt.style.display = 'none'; }, 1000);
+  }
+});
+
+function toggleTheme() { document.body.classList.toggle('dark-theme'); }
+
+function init3DTilt() {
+  document.querySelectorAll('.card.interactive').forEach(card => {
+    card.addEventListener('mousemove', e => {
+      const rect = card.getBoundingClientRect();
+      const x = e.clientX - rect.left; 
+      const y = e.clientY - rect.top;
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      const rotateX = ((y - centerY) / centerY) * -1; 
+      const rotateY = ((x - centerX) / centerX) * 1;
+      card.style.transform = `perspective(1200px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.01, 1.01, 1.01)`;
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.transform = `perspective(1200px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+    });
+  });
+}
+
+function escapeHtml(str) { return str.replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+let uploadedConfig = "";
+let baseConfigBlock = ""; 
+let isInputSetFormat = false; 
+let foundConflicts = [];
+let isDisplaySetFormat = false;
+
+function handleFileSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    uploadedConfig = e.target.result;
+    document.getElementById('file-status').textContent = `✓ Target File Attached: ${file.name}`;
+    document.getElementById('file-status').style.display = 'block';
+    document.getElementById('scanBtn').disabled = false;
+    
+    document.getElementById('step1-dashboard').style.display = 'none';
+    document.getElementById('step2-dashboard').style.display = 'none';
+  };
+  reader.readAsText(file);
+}
+
+function runConflictScan() {
+  document.getElementById('step1-dashboard').style.display = 'none';
+  document.getElementById('step2-dashboard').style.display = 'none';
+  
+  const loader = document.getElementById('loader'), bar = document.getElementById('loadBar'), stageTxt = document.getElementById('loadStage');
+  loader.style.display = 'block'; bar.style.width = '0%';
+  
+  let currentStep = 0;
+  const stages = [ 
+    { t: "Extracting Pure Configuration Block...", p: "33%" }, 
+    { t: "Isolating Granular Firewall Terms & Lab Overrides...", p: "66%" }, 
+    { t: "Compiling Conflict Resolution Map...", p: "100%" } 
+  ];
+
+  function advanceLoader() {
+    if (currentStep < stages.length) {
+      stageTxt.textContent = stages[currentStep].t;
+      bar.style.width = stages[currentStep].p;
+      currentStep++;
+      setTimeout(advanceLoader, 400);
+    } else {
+      loader.style.display = 'none';
+      analyzeConfigData();
+    }
+  }
+  advanceLoader();
+}
+
+// -----------------------------------------------------------------
+// ENGINE 1: PARSING & EXTRACTION 
+// -----------------------------------------------------------------
+
+function extractConfigFromRSI(rawText) {
+  let match = rawText.match(/(?:^|\n)(?:[\w.-]+@[\w.-]+>\s*|#\s*)?show configuration\b[^\n]*\r?\n([\s\S]*)/i);
+  if (match) {
+      let conf = match[1];
+      let chopIdx = conf.search(/\r?\n(?:[\w.-]+@[\w.-]+>|{master}|{backup}|-{10,}|\S+@\S+>\s*show)/i);
+      if (chopIdx !== -1) {
+          conf = conf.substring(0, chopIdx);
+      }
+      return conf.trim();
+  }
+  return rawText.trim();
+}
+
+// Catastrophic-Backtracking-safe single pass extractor
+function extractStanzas(text, keyword) {
+  let results = [];
+  let regex = new RegExp("\\b" + keyword + "\\b[^{};]*\\{", "g");
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    let start = match.index;
+    let i = start;
+    while(i < text.length && text[i] !== '{') i++;
+    if (i === text.length) break; 
+    
+    let braceCount = 0;
+    while (i < text.length) {
+      if (text[i] === '{') braceCount++;
+      if (text[i] === '}') braceCount--;
+      if (braceCount === 0) {
+        results.push({ index: start, block: text.substring(start, i + 1) });
+        break;
+      }
+      i++;
+    }
+  }
+  return results.length > 0 ? results : null;
+}
+
+function getCompareContext(text, blockStartIdx, blockStr) {
+  let preText = text.substring(0, blockStartIdx);
+  let braceCount = 0;
+  let path = [];
+  
+  for(let i = preText.length - 1; i >= 0; i--) {
+      if(preText[i] === '}') braceCount++;
+      else if(preText[i] === '{') {
+          if(braceCount > 0) {
+              braceCount--;
+          } else {
+              let j = i - 1;
+              while(j >= 0 && /\s/.test(preText[j])) j--;
+              let endWord = j;
+              while(j >= 0 && !/[;{}]/.test(preText[j]) && preText[j] !== '\n') j--;
+              let nodeName = preText.substring(j+1, endWord+1).trim();
+              if(nodeName) path.unshift(nodeName);
+          }
+      }
+  }
+  
+  let res = "";
+  if (path.length > 0) {
+      res += `[edit ${path.join(' ')}]\n`;
+  } else {
+      res += `[edit]\n`;
+  }
+  
+  let blockLines = blockStr.trim().split('\n');
+  for(let l of blockLines) {
+      if (l.trim() === "") continue;
+      res += "- " + l + "\n";
+  }
+  return res;
+}
+
+// -----------------------------------------------------------------
+// ENGINE 2: EXTENDED CONFLICT DETECTION RULES 
+// -----------------------------------------------------------------
+
+function analyzeConfigData() {
+  foundConflicts = [];
+  baseConfigBlock = extractConfigFromRSI(uploadedConfig);
+  
+  let safeLines = baseConfigBlock.split('\n').filter(l => l.trim() !== '' && !l.trim().startsWith('#') && !l.trim().startsWith('/*'));
+  isInputSetFormat = safeLines.length > 10 && safeLines.every(l => l.trim().startsWith('set ') || l.trim().startsWith('deactivate ') || l.trim().startsWith('delete '));
+
+  const formatBtn = document.getElementById('formatToggleBtn');
+  if (isInputSetFormat) {
+    formatBtn.style.display = 'none'; 
+    isDisplaySetFormat = true;
+  } else {
+    formatBtn.style.display = 'inline-flex';
+    isDisplaySetFormat = false;
+    formatBtn.innerHTML = "Want complete config in Display Set format ? Click here";
+    formatBtn.style.borderColor = "var(--border)";
+    formatBtn.style.color = "var(--ink)";
+    formatBtn.style.background = "var(--surface-solid)";
+  }
+
+  const rules = [
+    {
+      id: 'junos-version',
+      title: 'Junos Version Declaration',
+      severity: 'status-warn',
+      desc: 'Removes the hardcoded Junos version statement.',
+      reason: 'Prevents version mismatch errors when loading the configuration onto a lab device running a different OS release.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+version\s+\d.*$/gim);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            let m = text.matchAll(/(?:^|\n)\s*version\s+\d[^;{]+;/gim);
+            for(let match of m) {
+                let cleanBlock = match[0].trim();
+                r.push({ rawBlock: cleanBlock, displayBlock: getCompareContext(text, match.index, cleanBlock) });
+            }
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'mgmt-ip', 
+      title: 'Management Interface IP (fxp0/me0/em0)', 
+      severity: 'status-err',
+      desc: 'Detects fxp0, me0, or em0 interfaces globally or inside routing-engine groups.',
+      reason: 'Overrides the lab baseline out-of-band management IP (10.219.x.x), completely severing your SSH/GUI access to the device.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?interfaces\s+(?:fxp0|me0|em0)\b.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            ['fxp0', 'me0', 'em0'].forEach(k => {
+              let stanzas = extractStanzas(text, k);
+              if(stanzas) stanzas.forEach(s => r.push({ rawBlock: s.block, displayBlock: getCompareContext(text, s.index, s.block) }));
+            });
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'mgmt-instance', 
+      title: 'System Management-Instance', 
+      severity: 'status-err',
+      desc: 'Detects the activation of the dedicated management routing instance.',
+      reason: 'Moves fxp0 traffic to mgmt_junos.inet.0. Without specific lab routes imported into that instance, SSH traffic will fail to return to your client.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?system\s+management-instance.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            let m = text.matchAll(/(?:^|\n)\s*management-instance\s*;/gi);
+            for(let match of m) {
+                let cleanBlock = match[0].trim();
+                r.push({ rawBlock: cleanBlock, displayBlock: getCompareContext(text, match.index, cleanBlock) });
+            }
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'mgmt-routing-instance', 
+      title: 'Dedicated Management Routing Instance (mgmt_junos)', 
+      severity: 'status-err',
+      desc: 'Detects routing-instances mgmt_junos and its static routes.',
+      reason: 'Customer configurations often define route 0.0.0.0/0 next-hop inside mgmt_junos pointing to their out-of-band gateway, which breaks return routing on lab networks.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?routing-instances\s+mgmt_junos\b.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            let stanzas = extractStanzas(text, 'mgmt_junos');
+            if(stanzas) stanzas.forEach(s => r.push({ rawBlock: s.block, displayBlock: getCompareContext(text, s.index, s.block) }));
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'backup-router', 
+      title: 'Management Backup Router Gateway', 
+      severity: 'status-err',
+      desc: 'Detects backup-router under system or within groups (re0/re1).',
+      reason: 'Overrides the fallback gateway address used by the Routing Engine during system boot or protocol restarts, severing access before RPD loads.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?system\s+backup-router\b.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            let m = text.matchAll(/(?:^|\n)\s*backup-router\s+[^;{]+;/gi);
+            for(let match of m) {
+                let cleanBlock = match[0].trim();
+                r.push({ rawBlock: cleanBlock, displayBlock: getCompareContext(text, match.index, cleanBlock) });
+            }
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'ssh-root-login', 
+      title: 'SSH Root-Login Restrictions', 
+      severity: 'status-err',
+      desc: 'Detects root-login deny or unauthorized under system services ssh.',
+      reason: 'Blocks direct root authentication over SSH. In JTAC lab reproductions where root credentials are used, engineers will be immediately locked out.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?system\s+services\s+ssh\s+root-login\s+(?:deny|unauthorized)\b.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            let m = text.matchAll(/(?:^|\n)\s*root-login\s+(?:deny|unauthorized)\s*;/gi);
+            for(let match of m) {
+                let cleanBlock = match[0].trim();
+                r.push({ rawBlock: cleanBlock, displayBlock: getCompareContext(text, match.index, cleanBlock) });
+            }
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'root-password', 
+      title: 'Root Authentication Password Override', 
+      severity: 'status-warn',
+      desc: 'Detects hardcoded root-authentication encrypted-password hashes.',
+      reason: 'Overwrites the lab device root password with the customer unknown password. If console access or emergency root recovery is needed, engineers will be locked out.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?system\s+root-authentication\s+(?:encrypted-password|plain-text-password)\b.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            let m = text.matchAll(/(?:^|\n)\s*(?:encrypted-password|plain-text-password)\s+[^;{]+;/gi);
+            for(let match of m) {
+                let cleanBlock = match[0].trim();
+                r.push({ rawBlock: cleanBlock, displayBlock: getCompareContext(text, match.index, cleanBlock) });
+            }
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'ssh-filter-term', 
+      title: 'Granular Protect RE SSH Filter Term', 
+      severity: 'status-err',
+      desc: 'Removes ONLY the specific firewall filter terms that restrict SSH (Port 22) or Netconf (Port 830).',
+      reason: 'If your client IP is not in the customer prefix-list, this term will block your lab SSH access. Removing only this term allows you to test the rest of their firewall filter safely.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let termRegex = /^set\s+.*firewall.*filter\s+(\S+)\s+term\s+(\S+).*(?:ssh|port 22|830).*$/gim;
+            let match;
+            let termsToStrip = new Set();
+            while ((match = termRegex.exec(text)) !== null) {
+                termsToStrip.add({ filter: match[1], term: match[2] });
+            }
+            termsToStrip.forEach(t => {
+                let filterTermRegex = new RegExp(`^set\\s+.*firewall.*filter\\s+${t.filter}\\s+term\\s+${t.term}\\b.*$`, 'gim');
+                let lines = text.match(filterTermRegex);
+                if (lines) lines.forEach(l => r.push({ rawBlock: l, displayBlock: "- " + l }));
+            });
+        } else {
+            let filters = extractStanzas(text, 'filter');
+            if(filters) {
+              filters.forEach(filterStanza => {
+                let terms = extractStanzas(filterStanza.block, 'term');
+                if(terms) {
+                  terms.forEach(termStanza => {
+                    if (termStanza.block.toLowerCase().includes('ssh') || termStanza.block.includes('port 22') || termStanza.block.includes('830')) {
+                      let globalIndex = filterStanza.index + termStanza.index;
+                      r.push({ rawBlock: termStanza.block, displayBlock: getCompareContext(text, globalIndex, termStanza.block) });
+                    }
+                  });
+                }
+              });
+            }
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'default-route', 
+      title: 'Default Route Override (0.0.0.0/0)', 
+      severity: 'status-err',
+      desc: 'Detects standard default route configurations.',
+      reason: 'Overrides the lab baseline static route (next-hop 10.219.37.129), breaking the return path for your management traffic.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?routing-options\s+static\s+route\s+0\.0\.0\.0\/0\b.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            let ro = extractStanzas(text, 'routing-options');
+            if(ro && ro[0].block.includes('0.0.0.0/0')) {
+              let match = ro[0].block.match(/route\s+0\.0\.0\.0\/0\s*\{[\s\S]*?\}/i) || ro[0].block.match(/route\s+0\.0\.0\.0\/0\s+next-hop\s+[^\s;]+;/i);
+              if (match) {
+                 let globalIndex = ro[0].index + match.index;
+                 r.push({ rawBlock: match[0], displayBlock: getCompareContext(text, globalIndex, match[0]) });
+              }
+            }
+        }
+        return r;
+      }
+    },
+    { 
+      id: 'aaa-radius', 
+      title: 'RADIUS/TACACS+ Authentication Profiles', 
+      severity: 'status-warn',
+      desc: 'Detects external AAA server setups and custom authentication orders.',
+      reason: 'Redirects authentication to customer AAA servers, causing local lab credentials (like the labroot super-user) to fail.',
+      extract: (text) => {
+        let r = [];
+        if (isInputSetFormat) {
+            let m = text.match(/^set\s+(?:groups\s+\S+\s+)?system\s+(?:radius-server|tacacs-server|authentication-order)\b.*$/gm);
+            if (m) m.forEach(b => r.push({ rawBlock: b, displayBlock: "- " + b }));
+        } else {
+            ['radius-server', 'tacacs-server'].forEach(k => {
+              let stanzas = extractStanzas(text, k);
+              if(stanzas) stanzas.forEach(s => r.push({ rawBlock: s.block, displayBlock: getCompareContext(text, s.index, s.block) }));
+            });
+            let m = text.matchAll(/(?:^|\n)\s*authentication-order\s*\[.*?\];/gi);
+            for(let match of m) {
+                let cleanBlock = match[0].trim();
+                r.push({ rawBlock: cleanBlock, displayBlock: getCompareContext(text, match.index, cleanBlock) });
+            }
+        }
+        return r;
+      }
+    }
+  ];
+
+  let listHtml = "";
+
+  rules.forEach((rule) => {
+    let extractedData = rule.extract(baseConfigBlock);
+    
+    if (extractedData && extractedData.length > 0) {
+      rule.extractedItems = extractedData; 
+      let extractPreview = extractedData.map(e => escapeHtml(e.displayBlock)).join('\n\n');
+
+      foundConflicts.push(rule);
+      
+      listHtml += `
+        <div class="conflict-row selected" onclick="toggleConflict('${rule.id}')" id="row-${rule.id}">
+          <div class="chk-container">
+            <input type="checkbox" checked id="chk-${rule.id}">
+            <span class="checkmark"></span>
+          </div>
+          <div class="conflict-info">
+            <div class="conflict-title">
+              ${rule.title} <span class="status-pill ${rule.severity}">Conflict</span>
+            </div>
+            <div class="conflict-desc">${rule.desc}</div>
+            <div style="margin-top:8px;"><span class="conflict-reason">REASON:</span> <span style="font-size:12px; font-weight:500; color:var(--ink);">${rule.reason}</span></div>
+            <div class="conflict-extract">${extractPreview}</div>
+          </div>
+        </div>
+      `;
+    }
+  });
+
+  const listContainer = document.getElementById('conflict-list');
+  if (foundConflicts.length > 0) {
+    listContainer.innerHTML = listHtml;
+    document.getElementById('generateBtn').style.display = 'block'; 
+  } else {
+    listContainer.innerHTML = `<div class="tip-box" style="margin-top:0; background:var(--green-bg); border-color:var(--green);">✓ No access-breaking configurations detected in the provided file.</div>`;
+    document.getElementById('generateBtn').style.display = 'block'; 
+  }
+
+  document.getElementById('step1-dashboard').style.display = 'grid';
+  document.getElementById('step1-wrapper').className = "card-wrapper fade-up-intro";
+  init3DTilt();
+}
+
+function toggleConflict(id) {
+  const chk = document.getElementById(`chk-${id}`);
+  const row = document.getElementById(`row-${id}`);
+
+  chk.checked = !chk.checked;
+  if (chk.checked) row.classList.add('selected');
+  else row.classList.remove('selected');
+}
+
+// -----------------------------------------------------------------
+// ENGINE 3: CINEMATIC DUAL-LOADER & ROUTING
+// -----------------------------------------------------------------
+
+function scrambleText(element, finalString, duration) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*<>';
+    let iterations = 0;
+    const maxIterations = duration / 30;
+    const interval = setInterval(() => {
+        element.textContent = finalString.split('').map((c, i) => {
+            if (c === ' ' || i < (iterations / maxIterations) * finalString.length) return finalString[i];
+            return chars[Math.floor(Math.random() * chars.length)];
+        }).join('');
+        iterations++;
+        if (iterations >= maxIterations) {
+            clearInterval(interval);
+            element.textContent = finalString;
+        }
+    }, 30);
+}
+
+function runFuturisticLoaders(hasRemoved, callback) {
+   const mainLoader = document.getElementById('cyber-loader');
+   const mainLogs = document.getElementById('cyber-logs');
+   const mainBar = document.getElementById('cyber-bar');
+   
+   mainLoader.style.display = 'flex';
+   mainLogs.innerHTML = '';
+   mainBar.style.width = '0%';
+
+   const mainSeq = [
+      { t: "> INITIALIZING ABSTRACT SYNTAX TREE PARSER...", d: 200, c: '' },
+      { t: "> MAPPING NODE HIERARCHY...", d: 150, c: '' },
+      { t: "> INJECTING DIFFERENTIAL SCRUBBING ALGORITHMS...", d: 200, c: '' },
+      { t: "> RECOMPILING SANITIZED PAYLOAD...", d: 300, c: '' },
+      { t: "> PROCESS COMPLETE. READY FOR DEPLOYMENT.", d: 150, c: 'hl' }
+   ];
+
+   let remLoader, remLogs, remBar;
+   const remSeq = [
+      { t: "> SCANNING FOR CONFLICT SIGNATURES...", d: 150, c: 'err' },
+      { t: "> ISOLATING TARGET VECTORS...", d: 200, c: 'err' },
+      { t: "> EXECUTING SURGICAL EXTRACTION PROTOCOL...", d: 300, c: 'err' },
+      { t: "  >> Scrubbing Targets [0xA1B2]", d: 100, c: 'err' },
+      { t: "> PURGE PROTOCOL COMPLETE.", d: 150, c: 'err' }
+   ];
+
+   if (hasRemoved) {
+       remLoader = document.getElementById('removed-cyber-loader');
+       remLogs = document.getElementById('removed-cyber-logs');
+       remBar = document.getElementById('removed-cyber-bar');
+       
+       remLoader.style.display = 'flex';
+       remLogs.innerHTML = '';
+       remBar.style.width = '0%';
+   }
+
+   let mStep = 0, mProg = 0;
+   let rStep = 0, rProg = 0;
+   let mDone = false, rDone = !hasRemoved;
+
+   function checkDone() {
+       if (mDone && rDone) {
+           setTimeout(() => {
+               mainLoader.style.display = 'none';
+               if(hasRemoved) remLoader.style.display = 'none';
+               callback();
+           }, 300);
+       }
+   }
+
+   function nextMain() {
+       if (mStep < mainSeq.length) {
+           const item = mainSeq[mStep];
+           const div = document.createElement('div');
+           div.className = 'cyber-line ' + item.c;
+           mainLogs.appendChild(div);
+           scrambleText(div, item.t, item.d);
+           mProg += (100 / mainSeq.length);
+           mainBar.style.width = mProg + '%';
+           mStep++;
+           setTimeout(nextMain, item.d + 50);
+       } else {
+           mDone = true;
+           checkDone();
+       }
+   }
+
+   function nextRem() {
+       if (rStep < remSeq.length) {
+           const item = remSeq[rStep];
+           const div = document.createElement('div');
+           div.className = 'cyber-line ' + item.c;
+           remLogs.appendChild(div);
+           scrambleText(div, item.t, item.d);
+           rProg += (100 / remSeq.length);
+           remBar.style.width = rProg + '%';
+           rStep++;
+           setTimeout(nextRem, item.d + 50);
+       } else {
+           rDone = true;
+           checkDone();
+       }
+   }
+
+   nextMain();
+   if(hasRemoved) nextRem();
+}
+
+function goToStep2() {
+  const step1wrap = document.getElementById('step1-wrapper');
+  const step2dash = document.getElementById('step2-dashboard');
+  const step2wrap = document.getElementById('step2-wrapper');
+  
+  step1wrap.className = "card-wrapper exit-left";
+  
+  setTimeout(() => {
+    document.getElementById('step1-dashboard').style.display = 'none';
+    step2dash.style.display = 'grid';
+    step2wrap.className = "card-wrapper enter-right";
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    let hasSelections = false;
+    foundConflicts.forEach(c => {
+      let chk = document.getElementById(`chk-${c.id}`);
+      if (chk && chk.checked) hasSelections = true;
+    });
+
+    document.getElementById('output-display').style.display = 'none';
+    document.getElementById('removed-log-text').style.display = 'none';
+    document.getElementById('bottomTip').style.display = 'none';
+    
+    if (hasSelections) {
+       document.getElementById('removed-log-container').style.display = 'block';
+    } else {
+       document.getElementById('removed-log-container').style.display = 'none';
+    }
+
+    runFuturisticLoaders(hasSelections, () => {
+         generateOutput();
+         
+         document.getElementById('output-display').style.display = 'block';
+         document.getElementById('output-display').style.animation = 'cyberReveal 0.5s ease forwards';
+         
+         if(hasSelections) {
+             document.getElementById('removed-log-text').style.display = 'block';
+             void document.getElementById('removed-log-text').offsetWidth;
+         }
+
+         if(!isDisplaySetFormat && !isInputSetFormat) {
+             document.getElementById('bottomTip').style.display = 'block';
+             document.getElementById('bottomTip').style.animation = 'popIn 0.4s ease forwards';
+         }
+    });
+
+  }, 350); 
+}
+
+function goToStep1() {
+  const step1dash = document.getElementById('step1-dashboard');
+  const step1wrap = document.getElementById('step1-wrapper');
+  const step2wrap = document.getElementById('step2-wrapper');
+  
+  step2wrap.className = "card-wrapper exit-right";
+  
+  setTimeout(() => {
+    document.getElementById('step2-dashboard').style.display = 'none';
+    step1dash.style.display = 'grid';
+    step1wrap.className = "card-wrapper enter-left";
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 350); 
+}
+
+// -----------------------------------------------------------------
+// ENGINE 4: AST SET FORMAT TRANSLATOR
+// -----------------------------------------------------------------
+
+function convertToSetCommands(hierarchicalConfig) {
+  if (hierarchicalConfig.trim().startsWith('set ')) return hierarchicalConfig;
+  let lines = hierarchicalConfig.split('\n');
+  let setCommands = [];
+  let path = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].trim();
+    
+    if (line.includes('[REMOVED:')) {
+        setCommands.push(line.replace(/\/\*\s*/, '# ').replace(/\s*\*\//, ''));
+        continue;
+    }
+
+    if (!line || line.startsWith('/*') || line.startsWith('#')) continue;
+
+    let cleanLine = line.split('/*')[0].trim();
+    cleanLine = cleanLine.split('##')[0].trim();
+
+    if (cleanLine.endsWith('{')) {
+       let node = cleanLine.slice(0, -1).trim();
+       path.push(node);
+    } else if (cleanLine === '}') {
+       path.pop();
+    } else if (cleanLine.endsWith(';')) {
+       let stmt = cleanLine.slice(0, -1).trim();
+       let fullPath = path.join(' ');
+       let prefix = 'set ';
+       if (fullPath.includes('inactive: ') || stmt.startsWith('inactive: ')) {
+           prefix = 'deactivate ';
+           fullPath = fullPath.replace(/inactive:\s*/g, '');
+           stmt = stmt.replace(/inactive:\s*/g, '');
+       }
+       let cmd = prefix + (fullPath ? fullPath + ' ' : '') + stmt;
+       setCommands.push(cmd);
+    }
+  }
+  return setCommands.join('\n');
+}
+
+function toggleFormat() {
+  if(isInputSetFormat) return; 
+  isDisplaySetFormat = !isDisplaySetFormat;
+  const btn = document.getElementById('formatToggleBtn');
+  const tip = document.getElementById('bottomTip');
+  
+  if(isDisplaySetFormat) {
+    btn.innerHTML = "Switch to Complete Hierarchical JSON format (default)";
+    btn.style.borderColor = "var(--purple)";
+    btn.style.color = "var(--purple)";
+    btn.style.background = "var(--purple-lt)";
+    tip.style.display = 'none';
+  } else {
+    btn.innerHTML = "Want complete config in Display Set format ? Click here";
+    btn.style.borderColor = "var(--border)";
+    btn.style.color = "var(--ink)";
+    btn.style.background = "var(--surface-solid)";
+    tip.style.display = 'block';
+    tip.style.animation = 'popIn 0.3s ease forwards';
+  }
+  
+  document.getElementById('output-display').style.animation = 'none';
+  generateOutput();
+}
+
+function generateOutput() {
+  const box = document.getElementById('output-display');
+  const removedText = document.getElementById('removed-log-text');
+  
+  let sanitizedFullConfig = baseConfigBlock;
+  let removedItemsLogHTML = "";
+
+  let commentPrefix = isInputSetFormat ? '# ' : '\n/* ';
+  let commentSuffix = isInputSetFormat ? '' : ' */\n';
+
+  let delayCounter = 0.1;
+
+  foundConflicts.forEach(c => {
+    let chk = document.getElementById(`chk-${c.id}`);
+    if (chk && chk.checked) {
+      removedItemsLogHTML += `<div class="removed-item-wrapper" style="animation-delay: ${delayCounter}s;">`;
+      removedItemsLogHTML += `<div class="removed-item-header"><span class="badge">REMOVED</span> <strong>${c.title}</strong><div style="margin-top:6px; font-weight:400; font-size: 11px; opacity:0.8;">REASON: ${c.reason}</div></div>`;
+      
+      c.extractedItems.forEach(item => {
+        sanitizedFullConfig = sanitizedFullConfig.split(item.rawBlock).join(`${commentPrefix}[REMOVED: ${c.title}]${commentSuffix}`);
+        removedItemsLogHTML += `<div class="removed-item-code">${escapeHtml(item.displayBlock)}</div>`;
+      });
+      removedItemsLogHTML += "</div>";
+      
+      delayCounter += 0.15;
+    }
+  });
+
+  removedText.innerHTML = removedItemsLogHTML;
+
+  if (isDisplaySetFormat) {
+    let setOutput = isInputSetFormat ? sanitizedFullConfig : convertToSetCommands(sanitizedFullConfig);
+    let finalHtml = setOutput.replace(/(# \[REMOVED:.*?\])/g, '<span class="highlight-removed">$1</span>');
+    box.innerHTML = finalHtml || "/* Config is empty */";
+  } else {
+    let finalHierarchicalHtml = escapeHtml(sanitizedFullConfig);
+    finalHierarchicalHtml = finalHierarchicalHtml.replace(/(\/\* \[REMOVED:.*?\] \*\/)/g, '<span class="highlight-removed">$1</span>');
+    box.innerHTML = finalHierarchicalHtml;
+  }
+}
+
+function copyToClipboard() {
+  const outputDiv = document.getElementById('output-display');
+  const textToCopy = outputDiv.innerText;
+  
+  navigator.clipboard.writeText(textToCopy).then(() => {
+    const btn = document.getElementById('copyBtn');
+    const originalHTML = btn.innerHTML;
+    
+    btn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg> Copied Successfully!`;
+    btn.style.borderColor = "var(--green)";
+    btn.style.color = "var(--green)";
+    btn.style.background = "var(--green-bg)";
+    
+    setTimeout(() => {
+      btn.innerHTML = originalHTML;
+      btn.style.borderColor = "var(--border)";
+      btn.style.color = "var(--ink)";
+      btn.style.background = "var(--surface-solid)";
+    }, 2500);
+  }).catch(err => {
+    console.error("Clipboard write failed: ", err);
+    alert("Copy failed. Please manually select the text.");
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KB, Sanitize & Swarm Suite - Cortex Core</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F4F7FA; --surface: rgba(255, 255, 255, 0.85); --surface-solid: #FFFFFF; --surface-hover: #FAFAFA;
+  --border: rgba(203, 213, 225, 0.8); --ink: #0F172A; --ink-muted: #64748B;
+  --purple: #7C3AED; --purple-glow: rgba(124, 58, 237, 0.15); --purple-lt: #F3E8FF;
+  --green: #10B981; --green-bg: #D1FAE5; --red: #EF4444; --red-bg: #FEE2E2;
+  --amber: #F59E0B; --amber-bg: #FEF3C7;
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.08); --sh-lift: 0 20px 40px -10px rgba(124, 58, 237, 0.15);
+  --r: 20px; --sans: 'Outfit', sans-serif; --mono: 'JetBrains Mono', monospace;
+}
+
+body.dark-theme {
+  --bg: #020617; --surface: rgba(15, 23, 42, 0.75); --surface-solid: #0F172A; --surface-hover: #1E293B;
+  --border: rgba(51, 65, 85, 0.8); --ink: #F8FAFC; --ink-muted: #94A3B8;
+  --purple: #0EA5E9; --purple-glow: rgba(14, 165, 233, 0.15); --purple-lt: rgba(14, 165, 233, 0.1);
+  --green-bg: rgba(16, 185, 129, 0.1); --red-bg: rgba(239, 68, 68, 0.1); --amber-bg: rgba(245, 158, 11, 0.1);
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.5); --sh-lift: 0 20px 40px -10px rgba(14, 165, 233, 0.2);
+}
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+body { background-color: var(--bg); color: var(--ink); font-family: var(--sans); margin: 0; padding: 0; padding-bottom: 60px; min-height: 100vh; overflow-x: hidden; transition: background-color 0.4s ease, color 0.4s ease; scroll-behavior: smooth; }
+
+/* Hardware Accelerated Background to prevent flickering */
+.bg-mesh { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; background: linear-gradient(135deg, #fdf4ff 0%, #f3e8ff 50%, #fae8ff 100%); background-size: 200% 200%; animation: bgGradientFlow 15s ease infinite; pointer-events: none; transform: translate3d(0,0,0); backface-visibility: hidden; will-change: background-position; }
+body.dark-theme .bg-mesh { background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #1e1b4b 100%); }
+@keyframes bgGradientFlow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.flow-wave { position: absolute; filter: blur(80px); opacity: 0.5; border-radius: 50%; animation: flowWaveAnim 25s infinite alternate ease-in-out; transform: translate3d(0,0,0); backface-visibility: hidden; will-change: transform, border-radius; }
+.wave-1 { width: 120vw; height: 70vh; background: #f5d0fe; top: -20vh; left: -10vw; transform-origin: center; }
+.wave-2 { width: 90vw; height: 90vh; background: #d8b4fe; bottom: -20vh; right: -20vw; animation-delay: -7s; animation-duration: 30s; }
+.wave-3 { width: 100vw; height: 60vh; background: #e9d5ff; top: 30vh; left: -20vw; animation-delay: -3s; animation-duration: 20s; }
+body.dark-theme .wave-1 { background: #312e81; }
+body.dark-theme .wave-2 { background: #4c1d95; }
+body.dark-theme .wave-3 { background: #1e3a8a; }
+
+@keyframes flowWaveAnim { 0% { transform: scale(1) rotate(0deg) translate(0, 0); border-radius: 50%; } 33% { transform: scale(1.1) rotate(5deg) translate(3vw, 4vh); border-radius: 40% 60% 50% 50%; } 66% { transform: scale(0.95) rotate(-5deg) translate(-2vw, 8vh); border-radius: 60% 40% 60% 40%; } 100% { transform: scale(1.05) rotate(3deg) translate(0, -3vh); border-radius: 50%; } }
+
+/* PREMIUM PAGE TRANSITION */
+#page-transition { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 999999; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pt-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateY(100%); will-change: transform; }
+.pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+.pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+.pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+
+.pt-logo { position: relative; z-index: 10; font-family: 'Outfit', sans-serif; font-size: 48px; font-weight: 800; color: #fff; letter-spacing: 0.15em; text-transform: uppercase; display: flex; align-items: center; gap: 16px; opacity: 0; transform: scale(0.9); transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.pt-logo em { color: transparent; font-style: normal; background: linear-gradient(135deg, #e9d5ff, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(168, 85, 247, 0.4); }
+
+#page-transition.is-loading { pointer-events: all; }
+#page-transition.is-loading .pt-panel { transform: translateY(0); transition: none; }
+#page-transition.is-loading .pt-logo { opacity: 1; transform: scale(1); transition: none; }
+
+#page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-loaded .pt-logo { opacity: 0; transform: scale(1.1); transition: opacity 0.3s ease, transform 0.4s ease; }
+
+#page-transition.is-leaving { pointer-events: all; }
+#page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-leaving .pt-logo { opacity: 1; transform: scale(1); transition: opacity 0.3s ease 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s; }
+
+/* -----------------------------------
+   STICKY HEADER
+------------------------------------ */
+header { 
+    position: sticky; 
+    top: 0; 
+    z-index: 1000; 
+    background: rgba(244, 247, 250, 0.85); 
+    backdrop-filter: blur(24px); 
+    -webkit-backdrop-filter: blur(24px); 
+    border-bottom: 1px solid var(--border); 
+    padding: 20px 40px; 
+    margin-bottom: 40px;
+    transition: background-color 0.4s, border-color 0.4s; 
+    transform: translate3d(0,0,0);
+}
+body.dark-theme header { background: rgba(2, 6, 23, 0.85); }
+.hdr-container { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+.header-left { display: flex; flex-direction: row; gap: 24px; align-items: center;}
+
+/* MATCHING CORTEX BACK BUTTON */
+a.btn-cortex-back {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    border-radius: 9999px !important;
+    padding: 10px 24px 10px 18px !important;
+    font-family: var(--sans) !important;
+    font-weight: 800 !important;
+    font-size: 16px !important;
+    text-decoration: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    border: 1px solid rgba(203, 213, 225, 0.6) !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06) !important;
+    transition: all 0.2s ease !important;
+    cursor: pointer !important;
+}
+a.btn-cortex-back svg {
+    stroke: #1E3A8A !important;
+    stroke-width: 4px !important;
+    width: 18px !important;
+    height: 18px !important;
+}
+a.btn-cortex-back:hover { transform: translateY(-2px) !important; box-shadow: 0 6px 16px rgba(0,0,0,0.1) !important; color: var(--purple) !important; border-color: var(--purple) !important;}
+body.dark-theme a.btn-cortex-back { background-color: #0F172A !important; color: #F8FAFC !important; border-color: rgba(51, 65, 85, 0.8) !important; }
+body.dark-theme a.btn-cortex-back svg { stroke: #3B82F6 !important; }
+
+h1 { font-size: 28px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; transition: color 0.4s; cursor: pointer; margin: 0;}
+h1 em { background: linear-gradient(135deg, var(--purple), #3B82F6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-style: normal; }
+
+.header-controls { display: flex; align-items: center; gap: 16px; }
+.theme-toggle { background: var(--surface-solid); border: 1px solid var(--border); color: var(--ink); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+.theme-toggle:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-lt); transform: translateY(-2px);}
+
+#homeBtn { background: var(--purple-lt); color: var(--purple); border: 1px solid var(--purple); font-size: 15px; font-weight: 800; padding: 10px 20px; border-radius: 100px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-family: var(--sans); box-shadow: 0 4px 15px var(--purple-glow); transition: all 0.2s;}
+#homeBtn:hover { filter: brightness(1.1); transform: translateY(-2px);}
+
+/* -----------------------------------
+   WELCOME SCREEN & CARDS
+------------------------------------ */
+#welcomeScreen { max-width: 1200px; margin: 0 auto; padding: 0 40px; }
+.welcome-header { text-align: center; margin-bottom: 60px; }
+.welcome-header h2 { font-size: 42px; font-weight: 800; margin-bottom: 16px; color: var(--ink); letter-spacing: -0.02em;}
+.welcome-header p { font-size: 18px; color: var(--ink-muted); max-width: 600px; margin: 0 auto; line-height: 1.5;}
+
+.feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; perspective: 1200px;}
+.feature-card { background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 40px 32px; box-shadow: var(--sh-glass); transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); cursor: pointer; display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; overflow: hidden; transform-style: preserve-3d;}
+.feature-card::before { content:''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: transparent; transition: all 0.4s; }
+.feature-card:hover { transform: translateY(-8px) scale(1.02); box-shadow: var(--sh-lift); border-color: var(--purple-glow); }
+.feature-card:hover::before { background: linear-gradient(90deg, var(--purple), #3B82F6); }
+.fc-icon { width: 64px; height: 64px; background: var(--purple-lt); color: var(--purple); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; transition: transform 0.4s; }
+.feature-card:hover .fc-icon { transform: scale(1.1) rotate(5deg); }
+.fc-title { font-size: 20px; font-weight: 800; color: var(--ink); margin-bottom: 12px; }
+.fc-desc { font-size: 14px; color: var(--ink-muted); line-height: 1.6; }
+
+/* -----------------------------------
+   APP LAYOUTS
+------------------------------------ */
+@keyframes fadeSlideUp { 0% { opacity: 0; transform: translateY(30px); } 100% { opacity: 1; transform: translateY(0); } }
+.fade-up-intro { animation: fadeSlideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; opacity: 0; }
+
+.app-layout { display: none; flex-direction: column; gap: 32px; align-items: stretch; max-width: 1400px; margin: 0 auto; padding: 0 40px;}
+.panel { background: var(--surface); backdrop-filter: blur(30px); border: 1px solid var(--border); border-radius: var(--r); padding: 32px; box-shadow: var(--sh-glass); width: 100%; position: relative; transform: translate3d(0,0,0); backface-visibility: hidden;}
+
+/* KB Engine Inputs */
+.input-zone textarea { width: 100%; height: 350px; background: var(--surface-hover); border: 2px dashed var(--border); color: var(--ink); border-radius: 12px; padding: 20px; font-family: var(--mono); font-size: 14px; resize: none; transition: height 0.5s, box-shadow 0.3s, border-color 0.3s; margin-bottom: 24px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.02);}
+.input-zone textarea:focus { outline: none; border-color: var(--purple); background: var(--surface-solid); box-shadow: 0 4px 20px var(--purple-glow); }
+
+/* Swarm Builder Inputs */
+.swarm-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px; }
+.swarm-field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;}
+.swarm-field label { font-size: 13px; font-weight: 800; color: var(--ink); text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 8px;}
+.swarm-field label .opt { font-size: 10px; background: var(--surface-hover); padding: 2px 6px; border-radius: 4px; color: var(--ink-muted); }
+.swarm-field input, .swarm-field textarea { width: 100%; background: var(--surface-hover); border: 1px solid var(--border); color: var(--ink); border-radius: 8px; padding: 14px; font-family: var(--sans); font-size: 14px; transition: all 0.3s; outline: none;}
+.swarm-field textarea { height: 100px; resize: vertical; font-family: var(--sans); }
+.swarm-field input:focus, .swarm-field textarea:focus { border-color: var(--purple); background: var(--surface-solid); box-shadow: 0 0 0 3px var(--purple-glow); }
+
+/* Controls */
+.controls-column { display: flex; flex-direction: column; gap: 20px; }
+.button-section { display: flex; gap: 16px; align-items: center; width: 100%; }
+.api-section { width: 100%; display: flex; justify-content: space-between; align-items:flex-end; gap: 24px;}
+.api-input-wrap { flex: 1; }
+
+.btn-info { background: var(--surface-solid); color: var(--purple); border: 1px solid var(--purple-glow); padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer; transition: all 0.2s; font-family: var(--sans); text-transform: uppercase; display: flex; align-items: center; gap: 8px; height: 44px; box-shadow: 0 4px 10px rgba(0,0,0,0.02);}
+.btn-info:hover { background: var(--purple-lt); border-color: var(--purple); transform: translateY(-2px); box-shadow: 0 6px 15px var(--purple-glow);}
+
+@keyframes buttonShockwave {
+    0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.6); transform: scale(0.97); }
+    70% { box-shadow: 0 0 0 20px rgba(124, 58, 237, 0); transform: scale(1.02); }
+    100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0); transform: scale(1); }
+}
+.btn-animate { animation: buttonShockwave 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none;}
+
+.button-section button { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 20px; font-size: 16px; font-weight: 800; border-radius: 10px; cursor: pointer; transition: all 0.2s ease; border: none; min-height: 60px; font-family: var(--sans);}
+button.btn-primary { background: linear-gradient(135deg, var(--purple), #4F46E5); color: white; box-shadow: 0 6px 20px var(--purple-glow); text-transform: uppercase; letter-spacing: 0.05em; gap: 8px;}
+button.btn-primary:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 8px 25px var(--purple-glow); }
+button.btn-primary:disabled { opacity: 0.5; filter: grayscale(1); cursor: not-allowed; transform: none; box-shadow: none; }
+
+button.btn-secondary { background: var(--surface-solid); color: var(--ink); border: 1px solid var(--border); gap: 8px; }
+button.btn-secondary:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-lt); transform: translateY(-2px); box-shadow: 0 6px 20px var(--purple-glow);}
+
+button.btn-action, a.btn-action { background: var(--surface-solid); color: var(--ink); border: 2px solid var(--purple-glow); gap: 8px; font-weight: 800; font-family: var(--sans); font-size: 13px; border-radius: 8px; cursor: pointer; transition: all 0.2s; padding: 10px 18px; display: inline-flex; align-items: center; justify-content: center; text-transform: uppercase; text-decoration: none;}
+button.btn-action:hover, a.btn-action:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-lt); transform: translateY(-2px); box-shadow: 0 6px 15px var(--purple-glow); }
+.dark-theme button.btn-action, .dark-theme a.btn-action { background: rgba(255,255,255,0.02); }
+
+.api-key-help { font-size: 13px; color: var(--ink); margin-bottom: 8px; }
+.api-key-help a { font-weight: 700; color: var(--purple); }
+.api-key-input { width: 100%; padding: 14px 20px; background: var(--surface-solid); border: 2px solid var(--border); border-radius: 8px; color: var(--ink); font-family: var(--mono); font-size: 14px; transition: all 0.4s; outline: none; }
+.api-key-input:focus { border-color: var(--purple); box-shadow: 0 0 15px var(--purple-glow); }
+
+/* Premium Futuristic Quantum Loader */
+.loading-wrapper { display: none; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 70px 40px; box-shadow: var(--sh-glass); text-align: center; margin-bottom: 30px; position: relative; overflow: hidden; width: 100%; max-width: 1400px; margin: 0 auto; animation: fadeSlideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);}
+.loading-wrapper::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background: linear-gradient(90deg, var(--purple), #3B82F6, var(--green), var(--purple)); background-size: 300% 100%; animation: shimmerBar 2s linear infinite; }
+.cyber-core { width: 120px; height: 120px; margin: 0 auto 40px auto; position: relative; display: flex; align-items: center; justify-content: center; }
+.cyber-core-ring-1 { position: absolute; width: 100%; height: 100%; border-radius: 50%; border: 2px solid rgba(124, 58, 237, 0.1); border-top: 2px solid var(--purple); border-bottom: 2px solid #3B82F6; animation: spinSmooth 2s linear infinite; box-shadow: 0 0 20px rgba(124, 58, 237, 0.15); }
+.cyber-core-ring-2 { position: absolute; width: 75%; height: 75%; border-radius: 50%; border: 2px dashed rgba(59, 130, 246, 0.4); animation: spinSmoothRev 3s linear infinite; }
+.cyber-core-ring-3 { position: absolute; width: 55%; height: 55%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0%, rgba(124, 58, 237, 0.15) 60%, var(--purple) 100%); animation: spinSmooth 1s linear infinite; -webkit-mask: radial-gradient(transparent 50%, black 51%); mask: radial-gradient(transparent 50%, black 51%); filter: drop-shadow(0 0 10px var(--purple));}
+.cyber-core-center { position: absolute; width: 25%; height: 25%; background: linear-gradient(135deg, var(--purple), #3B82F6); border-radius: 50%; box-shadow: 0 0 20px var(--purple), 0 0 40px #3B82F6; animation: pulseCore 1.5s ease-in-out infinite alternate; }
+
+@keyframes shimmerBar { 0% { background-position: 100% 0; } 100% { background-position: -200% 0; } }
+@keyframes spinSmooth { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+@keyframes spinSmoothRev { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
+@keyframes pulseCore { 0% { transform: scale(0.8); filter: brightness(0.8); } 100% { transform: scale(1.2); filter: brightness(1.3); box-shadow: 0 0 30px var(--purple), 0 0 60px #3B82F6; } }
+
+.loading-title { font-family: var(--mono); font-size: 18px; font-weight: 800; background: linear-gradient(135deg, var(--purple), #3B82F6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 20px; letter-spacing: 0.15em; text-transform: uppercase; animation: pulseText 2s infinite alternate;}
+@keyframes pulseText { 0% { opacity: 0.8; } 100% { opacity: 1; filter: drop-shadow(0 0 10px rgba(124, 58, 237, 0.3)); } }
+
+.progress-container { width: 50%; height: 6px; background: var(--surface-hover); border-radius: 100px; overflow: hidden; margin: 0 auto 20px auto; border: 1px solid var(--border); box-shadow: inset 0 2px 5px rgba(0,0,0,0.05); }
+.progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #3B82F6, var(--purple), #3B82F6); background-size: 200% 100%; border-radius: 100px; transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1); animation: shimmerBar 2s linear infinite;}
+.matrix-text { font-family: var(--mono); font-size: 12px; color: var(--purple); height: 16px; opacity: 0.9; letter-spacing: 0.1em; font-weight: 600;}
+
+/* Dashboard Views */
+#step2-dashboard { display: none; width: 100%; margin: 0 auto; max-width: 1400px;}
+.card-wrapper { transform-style: preserve-3d; will-change: transform, opacity; }
+.card { background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 32px; box-shadow: var(--sh-glass); display: flex; flex-direction: column; transform: translate3d(0,0,0); backface-visibility: hidden;}
+.card h2 { font-size: 13px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; font-weight: 800; display: flex; align-items: center; justify-content: space-between;}
+.card h2 .title-left { display: flex; align-items: center; gap: 8px; }
+
+.enter-right { animation: slideInRight 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.exit-right { animation: slideOutRight 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+@keyframes slideInRight { 0% { opacity: 0; transform: translateX(40px); } 100% { opacity: 1; transform: translateX(0); } }
+@keyframes slideOutRight { 0% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(40px); } }
+
+/* Optimized Output styling */
+.output-box { background: var(--surface-hover); color: var(--ink); font-family: var(--sans); font-size: 15px; padding: 30px; border-radius: 12px; overflow-y: auto; max-height: 700px; border: 1px solid var(--border); line-height: 1.6; min-height: 300px; position: relative; }
+.output-box h1, .output-box h2, .output-box h3 { margin-top: 28px; margin-bottom: 12px; color: var(--ink); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.output-box h1:first-child, .output-box h2:first-child, .output-box h3:first-child { margin-top: 0; }
+.output-box p { margin-bottom: 16px; }
+.output-box ul, .output-box ol { margin-bottom: 16px; padding-left: 24px; }
+.output-box li { margin-bottom: 8px; }
+.output-box code { font-family: var(--mono); background: rgba(0,0,0,0.05); padding: 2px 6px; border-radius: 4px; font-size: 13px; border: 1px solid var(--border); color: var(--purple);}
+.dark-theme .output-box code { background: rgba(255,255,255,0.05); }
+
+/* Polished Raw Code/Pre blocks */
+.output-box pre { background: var(--surface-solid); color: var(--ink); padding: 20px; border-radius: 8px; overflow-x: auto; font-family: var(--mono); font-size: 14px; margin-bottom: 16px; line-height: 1.5; border: 1px solid var(--border); box-shadow: inset 0 2px 10px rgba(0,0,0,0.02); white-space: pre-wrap; word-wrap: break-word;}
+.dark-theme .output-box pre { background: #020617; color: #E2E8F0; border: 1px solid rgba(255,255,255,0.1); }
+.output-box pre code { background: transparent; border: none; padding: 0; color: inherit;}
+
+/* Removed Log Window */
+.removed-log-box { background: var(--red-bg); border: 1px solid rgba(239, 68, 68, 0.3); padding: 20px; border-radius: 12px; margin-bottom: 24px; max-height: 250px; overflow-y: auto; position: relative;}
+.removed-log-title { font-family: var(--mono); font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 20px; color: var(--ink); display: flex; align-items: center; gap: 8px;}
+.removed-item-header { background: rgba(239, 68, 68, 0.15); border-left: 4px solid var(--red); padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; font-family: var(--sans); color: var(--ink); font-size: 13px; display: flex; align-items: center; justify-content: space-between;}
+.removed-item-header .badge { background: var(--red); color: white; padding: 2px 6px; border-radius: 4px; font-weight: 800; font-size: 11px; margin-right: 8px;}
+.removed-item-header .replacement { font-family: var(--mono); color: var(--green); font-size: 12px; font-weight: 600; background: var(--green-bg); padding: 2px 6px; border-radius: 4px;}
+
+/* Modal Overlay */
+.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); z-index: 9999; display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s ease;}
+.modal-content { background: var(--surface-solid); width: 100%; max-width: 600px; border-radius: var(--r); border: 1px solid var(--border); box-shadow: var(--sh-lift); transform: scale(0.9); transition: transform 0.3s; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;}
+.modal-header { padding: 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--surface-hover);}
+.modal-title { font-size: 16px; font-weight: 800; color: var(--purple); font-family: var(--mono); text-transform: uppercase; display: flex; align-items: center; gap: 8px;}
+.modal-close { background: transparent; border: none; color: var(--ink-muted); cursor: pointer; padding: 4px; transition: color 0.2s;}
+.modal-close:hover { color: var(--red); }
+.modal-body { padding: 24px; overflow-y: auto; font-family: var(--sans); color: var(--ink); font-size: 14px; line-height: 1.6;}
+.modal-body ul { padding-left: 20px; margin-bottom: 0;}
+.modal-body li { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);}
+.modal-body code { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--purple); background: var(--purple-lt); padding: 2px 6px; border-radius: 4px;}
+.modal-overlay.active { display: flex; opacity: 1; }
+.modal-overlay.active .modal-content { transform: scale(1); }
+
+@media (max-width: 1000px) { .swarm-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) { .feature-grid { grid-template-columns: 1fr; } .swarm-grid { grid-template-columns: 1fr; } .button-section { flex-direction: column; } .api-section { flex-direction: column; align-items: flex-start;} }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--purple); }
+</style>
+</head>
+<body>
+
+<svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Hexagon C Logo Gradients for Cortex Core matching -->
+    <linearGradient id="rib1" x1="0%" y1="100%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+    <linearGradient id="rib2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+    <linearGradient id="rib3" x1="100%" y1="100%" x2="0%" y2="0%"> <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="c-core" x1="0%" y1="0%" x2="0%" y2="100%"> <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  </defs>
+</svg>
+
+<!-- CORTEX PAGE TRANSITION -->
+<div id="page-transition" class="is-loading">
+  <div class="pt-panel pt-panel-3"></div>
+  <div class="pt-panel pt-panel-2"></div>
+  <div class="pt-panel pt-panel-1"></div>
+  <div class="pt-logo">
+      <svg viewBox="0 0 100 100" style="width: 56px; height: 56px; overflow: visible; filter: drop-shadow(0 0 10px rgba(56,189,248,0.5));">
+        <path d="M 11,27.5 L 50,5 L 89,27.5 L 76,35 L 50,20 L 24,35 Z" fill="url(#rib2)"/>
+        <path d="M 89,27.5 L 89,72.5 L 50,95 L 50,80 L 76,65 L 76,35 Z" fill="url(#rib3)"/>
+        <path d="M 50,95 L 11,72.5 L 11,27.5 L 24,35 L 24,65 L 50,80 Z" fill="url(#rib1)"/>
+        <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="#020617" />
+        <path d="M 68,38 L 50,27 L 32,38 L 32,62 L 50,73 L 68,62" fill="none" stroke="url(#c-core)" stroke-width="10" stroke-linejoin="miter" stroke-linecap="square" filter="drop-shadow(0 0 5px rgba(56,189,248,0.8))"/>
+      </svg>
+      Cortex <em>Core</em>
+  </div>
+</div>
+
+<!-- HARDWARE ACCELERATED BG -->
+<div class="bg-mesh">
+  <div class="flow-wave wave-1"></div>
+  <div class="flow-wave wave-2"></div>
+  <div class="flow-wave wave-3"></div>
+</div>
+
+<!-- INFO MODAL -->
+<div class="modal-overlay" id="infoModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.956 11.956 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+        Sanitization Parameters
+      </div>
+      <button class="modal-close" onclick="toggleModal()"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+    </div>
+    <div class="modal-body">
+      <ul>
+        <li><strong>Hostnames & Users:</strong> Replaces CLI prompt user/host pairs with <code>root@router></code>.</li>
+        <li><strong>Serial Numbers:</strong> Masks alphanumeric hardware codes (e.g., <code>CAPR0000</code>).</li>
+        <li><strong>IP Addresses:</strong> Replaces Public IPv4 with <code>198.51.100.1</code> and IPv6 with <code>2001:db8::1</code>.</li>
+        <li><strong>MAC Addresses:</strong> Replaces with <code>00:00:5e:00:53:01</code>.</li>
+        <li><strong>Domains:</strong> Replaces hostnames with <code>example.com</code>.</li>
+        <li><strong>Network Identifiers:</strong> Replaces Interface Descriptions, VLANs, VRFs, and Groups with generic identifiers.</li>
+        <li><strong>AS Numbers:</strong> Replaces public Autonomous System Numbers with <code>65000</code>.</li>
+        <li><strong>Paths & Files:</strong> Replaces URLs and filenames with generics.</li>
+        <li><strong>Service Identifiers:</strong> Replaces Circuit and Service IDs with <code>CKT-10000</code>.</li>
+        <li><strong>SNMP:</strong> Replaces Community strings with <code>public</code>.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- STICKY HEADER -->
+<header>
+  <div class="hdr-container" style="width: 100%;">
+      <div class="header-left">
+        <div class="header-top-links">
+          <a href="#" class="btn-cortex-back" onclick="goBackToCore(event)">
+            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+          </a>
+          <button id="homeBtn" class="btn-action" style="display:none;" onclick="showWelcome()">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+            Home
+          </button>
+        </div>
+        <h1 onclick="showWelcome()">KB, Sanitize & Swarm <em>Suite</em></h1>
+      </div>
+      
+      <div class="header-controls">
+        <button class="btn-info" id="rulesMatrixBtn" onclick="toggleModal()" style="display:none;">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          Rules Matrix
+        </button>
+        <div class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
+        </div>
+      </div>
+  </div>
+</header>
+
+<!-- WELCOME SCREEN -->
+<div id="welcomeScreen" class="fade-up-intro">
+  <div class="welcome-header">
+    <h2>Select Your Workspace</h2>
+    <p>Choose an execution path to begin processing diagnostic data, structuring articles, or formatting handoffs.</p>
+  </div>
+  <div class="feature-grid">
+    <div class="feature-card" onclick="openApp('kb', 'sanitize')">
+      <div class="fc-icon"><svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></div>
+      <div class="fc-title">Sanitize Only</div>
+      <div class="fc-desc">Locally scrub private identifiable data (IPs, MACs, Hostnames) from raw configuration blocks and system logs.</div>
+    </div>
+    <div class="feature-card" onclick="openApp('kb', 'optimize')">
+      <div class="fc-icon"><svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg></div>
+      <div class="fc-title">Optimize & Sanitize</div>
+      <div class="fc-desc">Sanitize data and leverage the Gemini AI Engine to automatically draft a 4-section Knowledge Base article.</div>
+    </div>
+    <div class="feature-card" onclick="openApp('swarm', null)">
+      <div class="fc-icon"><svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg></div>
+      <div class="fc-title">Swarm Builder</div>
+      <div class="fc-desc">Generate standardized swarm templates to perfectly aggregate information for rapid L2/L3 engineering handoffs.</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP LAYOUT (KB & SWARM) -->
+<div class="app-layout" id="mainAppLayout">
+  
+  <!-- KB ENGINE PANEL -->
+  <div class="panel" id="kbPanel" style="display:none;">
+    <div class="input-zone">
+      <textarea id="rawInput" placeholder="Paste your raw logs, problem descriptions, or drafts here..."></textarea>
+    </div>
+    <div class="controls-column">
+      <div class="button-section">
+        <button class="btn-primary" onclick="runEngine('sanitize')" id="sanBtn">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+          Sanitize Only
+        </button>
+        <button class="btn-primary" onclick="runEngine('optimize')" id="optBtn">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+          Optimize & Sanitize
+        </button>
+      </div>
+      <div class="api-section" id="kbApiSection">
+        <div class="api-input-wrap">
+          <div class="api-key-help">
+            Get your free API Key directly here: <a href="https://aistudio.google.com/app/api-keys" target="_blank">https://aistudio.google.com/app/api-keys</a>
+          </div>
+          <input type="password" id="apiKey" class="api-key-input" placeholder="Enter Gemini API Key (Required for Optimization)">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SWARM BUILDER PANEL -->
+  <div class="panel" id="swarmPanel" style="display:none;">
+    <h2 style="font-size: 20px; font-weight: 800; color: var(--purple); margin-bottom: 24px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 2px solid var(--border); padding-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+      Swarm Hand-off Generator
+      <div style="font-size: 11px; color: var(--ink-muted); font-weight: 600; display: flex; align-items: center; gap: 8px;">
+        API KEY REQUIRED FOR AI OPTIMIZATION
+        <input type="password" id="swarmApiKey" class="api-key-input" placeholder="Paste Gemini Key here..." style="width: 200px; padding: 8px 12px; margin-bottom: 0;">
+      </div>
+    </h2>
+    
+    <div class="swarm-grid">
+      <div class="swarm-field"><label>Case Number</label><input type="text" id="sw-case" placeholder="e.g. 2026-123456789"></div>
+      <div class="swarm-field"><label>Priority / Severity</label><input type="text" id="sw-pri" placeholder="e.g. P2 / S2"></div>
+      <div class="swarm-field"><label>Platform</label><input type="text" id="sw-plat" placeholder="e.g. MX304"></div>
+      <div class="swarm-field"><label>Junos Version</label><input type="text" id="sw-ver" placeholder="e.g. 24.4R2"></div>
+      <div class="swarm-field"><label>Case Age</label><input type="text" id="sw-age" placeholder="e.g. 7 Days"></div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+      <div>
+        <div class="swarm-field"><label>1. Problem Statement</label><textarea id="sw-prob" placeholder="BGP session flapping between PE and ISP peer..."></textarea></div>
+        <div class="swarm-field"><label>2. Customer Impact</label><textarea id="sw-imp" placeholder="Intermittent packet loss. Customer traffic affected..."></textarea></div>
+        <div class="swarm-field"><label>3. Current Status</label><textarea id="sw-stat" placeholder="Issue still ongoing. Last flap at 10:35 UTC..."></textarea></div>
+        <div class="swarm-field"><label>4. Timeline</label><textarea id="sw-time" placeholder="Sept 15: Upgrade completed. Sept 16: First flap..."></textarea></div>
+        <div class="swarm-field"><label>5. Troubleshooting Performed</label><textarea id="sw-tshoot" placeholder="Verified interface statistics. Checked logs..."></textarea></div>
+        <div class="swarm-field"><label>6. Findings / Observations</label><textarea id="sw-find" placeholder="No interface drops observed. BFD Detect Timer Expiry seen..."></textarea></div>
+        <div class="swarm-field"><label>7. Suspected Root Cause <span class="opt">Optional</span></label><textarea id="sw-root" placeholder="Possible BFD instability..."></textarea></div>
+      </div>
+      <div>
+        <div class="swarm-field"><label>8. Data Collected</label><textarea id="sw-data" placeholder="RSI attached. Syslogs attached..."></textarea></div>
+        <div class="swarm-field"><label>9. Pending from Customer</label><textarea id="sw-pend-c" placeholder="Awaiting remote peer logs..."></textarea></div>
+        <div class="swarm-field"><label>10. Pending from JTAC</label><textarea id="sw-pend-j" placeholder="Further log analysis..."></textarea></div>
+        <div class="swarm-field"><label>11. Swarm Ask / Assistance Required</label><textarea id="sw-ask" placeholder="Need help validating BFD behavior..." style="border-color: var(--purple-glow);"></textarea></div>
+        <div class="swarm-field"><label>12. Actions Attempted</label><textarea id="sw-act" placeholder="RE switchover performed..."></textarea></div>
+        <div class="swarm-field"><label>13. Next Logical Step</label><textarea id="sw-next" placeholder="Review PR applicability..."></textarea></div>
+        <div class="swarm-field"><label>14. Risks / Constraints</label><textarea id="sw-risk" placeholder="No maintenance window available..."></textarea></div>
+      </div>
+    </div>
+
+    <div class="button-section" style="margin-top: 24px;">
+      <button class="btn-secondary" onclick="generateSwarmTemplate('local')" id="localSwarmBtn">
+        Generate Swarm Template (Local)
+      </button>
+      <button class="btn-primary" onclick="generateSwarmTemplate('ai')" id="aiSwarmBtn" disabled>
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+        AI Optimize & Generate Swarm Template
+      </button>
+    </div>
+  </div>
+
+  <!-- LOADER -->
+  <section id="loader" class="loading-wrapper">
+    <div class="cyber-core">
+        <div class="cyber-core-ring-1"></div>
+        <div class="cyber-core-ring-2"></div>
+        <div class="cyber-core-ring-3"></div>
+        <div class="cyber-core-center"></div>
+    </div>
+    <div class="loading-title" id="loadStage">INITIALIZING SEQUENCE...</div>
+    <div class="progress-container"><div id="loadBar" class="progress-bar"></div></div>
+    <div class="matrix-text" id="matrixText">0x0000 0000 0000 0000</div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="step2-dashboard" class="dashboard">
+    <div class="card-wrapper" id="step2-wrapper"><div class="card" id="step2-card">
+      <h2>
+        <div class="title-left">OUTPUT DASHBOARD</div>
+        <button class="btn-action" onclick="resetEngine()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+          Back to Input
+        </button>
+      </h2>
+
+      <div id="removed-log-container" class="removed-log-box" style="display:none;">
+          <div class="removed-log-title">SYS.LOG // DATA SANITIZATION RECORD</div>
+          <div id="removed-log-text"></div>
+      </div>
+
+      <h2 style="margin-top: 24px; border-top: 2px solid var(--border); padding-top: 24px;">
+        <div class="title-left" id="output-title">FINAL OUTPUT</div>
+        <button class="btn-action" onclick="copyToClipboard()" id="copyBtn">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+          Copy Content
+        </button>
+      </h2>
+      <div class="output-box" id="output-box-container">
+        <div id="output-display"></div>
+      </div>
+    </div></div>
+  </section>
+</div>
+
+<script>
+// Transition Scripts & Initialization
+window.addEventListener('load', () => { 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.classList.add('is-loaded');
+      pt.classList.remove('is-loading');
+      setTimeout(() => { pt.style.display = 'none'; }, 1000); 
+  }
+});
+
+function goBackToCore(e) { 
+  e.preventDefault(); 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.style.display = 'flex';
+      void pt.offsetWidth;
+      pt.classList.remove('is-loaded');
+      pt.classList.add('is-leaving'); 
+      setTimeout(() => { 
+        if(window.history.length > 1) { window.history.back(); } 
+        else { window.location.href = 'index.html'; }
+      }, 900); 
+  } else {
+      if(window.history.length > 1) { window.history.back(); } 
+      else { window.location.href = 'index.html'; }
+  }
+}
+
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    const pt = document.getElementById('page-transition');
+    if(pt) {
+        pt.style.display = 'flex';
+        pt.classList.remove('is-leaving');
+        pt.classList.add('is-loaded');
+        setTimeout(() => { pt.style.display = 'none'; }, 1000);
+    }
+  }
+});
+
+function toggleTheme() { document.body.classList.toggle('dark-theme'); }
+function escapeHtml(str) { return str.replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function toggleModal() {
+    const modal = document.getElementById('infoModal');
+    if (modal.classList.contains('active')) {
+        modal.style.opacity = '0';
+        setTimeout(() => modal.classList.remove('active'), 300);
+    } else {
+        modal.classList.add('active');
+        setTimeout(() => modal.style.opacity = '1', 10);
+    }
+}
+document.getElementById('infoModal').addEventListener('click', function(e) { if (e.target === this) toggleModal(); });
+
+// Shared API Key syncing and validation logic
+function handleKeyInput(e) {
+    const val = e.target.value.trim();
+    const otherId = e.target.id === 'apiKey' ? 'swarmApiKey' : 'apiKey';
+    document.getElementById(otherId).value = val;
+    
+    [document.getElementById('apiKey'), document.getElementById('swarmApiKey')].forEach(el => {
+        if(val.length > 20) {
+            el.style.borderColor = 'var(--green)';
+            el.style.color = 'var(--green)';
+            el.style.boxShadow = '0 0 10px rgba(16, 185, 129, 0.2)';
+        } else {
+            el.style.borderColor = '';
+            el.style.color = '';
+            el.style.boxShadow = '';
+        }
+    });
+
+    const aiSwarmBtn = document.getElementById('aiSwarmBtn');
+    if (aiSwarmBtn) { aiSwarmBtn.disabled = val.length < 20; }
+}
+document.getElementById('apiKey').addEventListener('input', handleKeyInput);
+document.getElementById('swarmApiKey').addEventListener('input', handleKeyInput);
+
+// App Navigation
+let currentApp = '';
+function showWelcome() {
+    document.getElementById('mainAppLayout').style.display = 'none';
+    document.getElementById('step2-dashboard').style.display = 'none';
+    document.getElementById('loader').style.display = 'none';
+    
+    const welcome = document.getElementById('welcomeScreen');
+    welcome.style.display = 'block';
+    welcome.classList.remove('fade-up-intro');
+    void welcome.offsetWidth;
+    welcome.classList.add('fade-up-intro');
+    
+    document.getElementById('homeBtn').style.display = 'none';
+    document.getElementById('rulesMatrixBtn').style.display = 'none';
+
+    document.getElementById('kbPanel').style.opacity = '1';
+    document.getElementById('kbPanel').style.pointerEvents = 'all';
+    document.getElementById('swarmPanel').style.opacity = '1';
+    document.getElementById('swarmPanel').style.pointerEvents = 'all';
+}
+
+function openApp(appId, mode) {
+    document.getElementById('welcomeScreen').style.display = 'none';
+    
+    const mainLayout = document.getElementById('mainAppLayout');
+    mainLayout.style.display = 'flex';
+    mainLayout.style.animation = 'none';
+    void mainLayout.offsetWidth;
+    mainLayout.style.animation = 'fadeSlideUp 0.5s ease forwards';
+    
+    document.getElementById('homeBtn').style.display = 'inline-flex';
+    
+    if(appId === 'kb') {
+        document.getElementById('kbPanel').style.display = 'block';
+        document.getElementById('swarmPanel').style.display = 'none';
+        document.getElementById('rulesMatrixBtn').style.display = 'flex';
+        currentApp = 'kb';
+        
+        // Isolate KB Workspaces based on choice
+        if(mode === 'sanitize') {
+            document.getElementById('sanBtn').style.display = 'flex';
+            document.getElementById('optBtn').style.display = 'none';
+            document.getElementById('kbApiSection').style.display = 'none';
+        } else {
+            document.getElementById('sanBtn').style.display = 'none';
+            document.getElementById('optBtn').style.display = 'flex';
+            document.getElementById('kbApiSection').style.display = 'flex';
+        }
+        
+        if(mode) document.getElementById('rawInput').focus();
+    } else if (appId === 'swarm') {
+        document.getElementById('kbPanel').style.display = 'none';
+        document.getElementById('swarmPanel').style.display = 'block';
+        document.getElementById('rulesMatrixBtn').style.display = 'none';
+        currentApp = 'swarm';
+    }
+}
+
+let matrixInterval;
+function startMatrix() {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*<>";
+    const el = document.getElementById('matrixText');
+    matrixInterval = setInterval(() => {
+        let str = "";
+        for(let i=0; i<40; i++) str += chars[Math.floor(Math.random() * chars.length)];
+        el.textContent = "EXTRACTING // " + str;
+    }, 40);
+}
+function stopMatrix() { clearInterval(matrixInterval); }
+
+let activeMode = '';
+let processedData = {};
+
+// -----------------------------------
+// SWARM ENGINE (DUAL CAPABILITY)
+// -----------------------------------
+async function generateSwarmTemplate(type) {
+    activeMode = 'swarm';
+    const apiKey = document.getElementById('swarmApiKey').value.trim();
+    
+    const btn = document.getElementById(type === 'ai' ? 'aiSwarmBtn' : 'localSwarmBtn');
+    btn.classList.add('btn-animate');
+    setTimeout(() => btn.classList.remove('btn-animate'), 600);
+    
+    document.getElementById('swarmPanel').style.opacity = '0.5';
+    document.getElementById('swarmPanel').style.pointerEvents = 'none';
+    
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    
+    const loader = document.getElementById('loader'), bar = document.getElementById('loadBar'), stageTxt = document.getElementById('loadStage');
+    document.getElementById('step2-dashboard').style.display = 'none';
+    loader.style.display = 'block'; 
+    bar.style.width = '30%';
+    stageTxt.textContent = "COMPILING RAW SWARM DATA...";
+    startMatrix();
+
+    setTimeout(async () => {
+        const val = id => document.getElementById(id).value.trim() || "N/A";
+        const ptVal = (label, value) => `[ ${label} ]\n${value}\n\n`;
+
+        let pText = "=== CASE INFORMATION ===\n";
+        pText += `Case Number: ${val('sw-case')}\nPriority/Severity: ${val('sw-pri')}\nPlatform: ${val('sw-plat')}\nJunos Version: ${val('sw-ver')}\nCase Age: ${val('sw-age')}\n\n`;
+        pText += ptVal("1. Problem Statement", val('sw-prob'));
+        pText += ptVal("2. Customer Impact", val('sw-imp'));
+        pText += ptVal("3. Current Status", val('sw-stat'));
+        pText += ptVal("4. Timeline", val('sw-time'));
+        pText += ptVal("5. Troubleshooting Performed", val('sw-tshoot'));
+        pText += ptVal("6. Findings/Observations", val('sw-find'));
+        pText += ptVal("7. Suspected Root Cause", val('sw-root'));
+        pText += ptVal("8. Data Collected", val('sw-data'));
+        pText += ptVal("9. Pending from Customer", val('sw-pend-c'));
+        pText += ptVal("10. Pending from JTAC", val('sw-pend-j'));
+        pText += ptVal("11. Swarm Ask / Assistance Required", val('sw-ask'));
+        pText += ptVal("12. Actions Already Attempted", val('sw-act'));
+        pText += ptVal("13. Recommendation / Next Logical Step", val('sw-next'));
+        pText += ptVal("14. Risks / Constraints", val('sw-risk'));
+        
+        let rawSwarmData = pText;
+
+        if (type === 'ai' && apiKey) {
+            stageTxt.textContent = "AI OPTIMIZING SWARM TEMPLATE...";
+            bar.style.width = '70%';
+            try {
+                const aiResponse = await callGeminiAPI(rawSwarmData, apiKey, 'swarm');
+                processedData.swarmFormat = aiResponse;
+                
+                let tempDiv = document.createElement('div');
+                tempDiv.innerHTML = aiResponse;
+                processedData.swarmPlainText = tempDiv.innerText + '\n';
+                
+                bar.style.width = '100%';
+                setTimeout(goToStep2, 500);
+            } catch (error) {
+                alert("API Error during Swarm Optimization: " + error.message + "\nFalling back to local generic formatting.");
+                processedData.swarmPlainText = rawSwarmData;
+                fallbackSwarmFormat();
+            }
+        } else {
+            stageTxt.textContent = "APPLYING LOCAL FORMATTING...";
+            bar.style.width = '100%';
+            processedData.swarmPlainText = rawSwarmData; 
+            setTimeout(fallbackSwarmFormat, 800);
+        }
+    }, 600);
+}
+
+function fallbackSwarmFormat() {
+    const val = id => escapeHtml(document.getElementById(id).value.trim()) || "N/A";
+    const valArea = id => {
+        let txt = escapeHtml(document.getElementById(id).value.trim());
+        if(!txt || txt === "N/A") return "N/A";
+        let lines = txt.split('\n').filter(l => l.trim() !== '');
+        if(lines.length > 1) return "<ul>" + lines.map(l => `<li>${l}</li>`).join('') + "</ul>";
+        return `<p>${txt}</p>`;
+    };
+
+    processedData.swarmFormat = `
+        <h3>Case Information</h3>
+        <ul>
+            <li><strong>Case Number:</strong> ${val('sw-case')}</li>
+            <li><strong>Priority / Severity:</strong> ${val('sw-pri')}</li>
+            <li><strong>Platform:</strong> ${val('sw-plat')}</li>
+            <li><strong>Junos Version:</strong> ${val('sw-ver')}</li>
+            <li><strong>Case Age:</strong> ${val('sw-age')}</li>
+        </ul>
+        <h3>1. Problem Statement</h3>${valArea('sw-prob')}
+        <h3>2. Customer Impact</h3>${valArea('sw-imp')}
+        <h3>3. Current Status</h3>${valArea('sw-stat')}
+        <h3>4. Timeline</h3>${valArea('sw-time')}
+        <h3>5. Troubleshooting Performed</h3>${valArea('sw-tshoot')}
+        <h3>6. Findings / Observations</h3>${valArea('sw-find')}
+        <h3>7. Suspected Root Cause</h3>${valArea('sw-root')}
+        <h3>8. Data Collected</h3>${valArea('sw-data')}
+        <h3>9. What Is Pending from Customer</h3>${valArea('sw-pend-c')}
+        <h3>10. What Is Pending from JTAC</h3>${valArea('sw-pend-j')}
+        <h3>11. Swarm Ask / Assistance Required</h3>${valArea('sw-ask')}
+        <h3>12. Actions Already Attempted</h3>${valArea('sw-act')}
+        <h3>13. Recommendation / Next Logical Step</h3>${valArea('sw-next')}
+        <h3>14. Risks / Constraints</h3>${valArea('sw-risk')}
+    `;
+    goToStep2();
+}
+
+// -----------------------------------
+// KB ENGINE
+// -----------------------------------
+async function runEngine(mode) {
+  const rawText = document.getElementById('rawInput').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+
+  if(!rawText) { alert("Please paste some content first."); return; }
+  if(mode === 'optimize' && !apiKey) { alert("Optimization requires an API Key."); return; }
+  
+  const btnId = mode === 'optimize' ? 'optBtn' : 'sanBtn';
+  const btn = document.getElementById(btnId);
+  btn.classList.add('btn-animate');
+  setTimeout(() => btn.classList.remove('btn-animate'), 600);
+
+  activeMode = mode;
+  
+  setTimeout(async () => {
+      document.getElementById('kbPanel').style.opacity = '0.5';
+      document.getElementById('kbPanel').style.pointerEvents = 'none';
+      document.getElementById('rawInput').style.height = '120px';
+      
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      
+      const loader = document.getElementById('loader'), bar = document.getElementById('loadBar'), stageTxt = document.getElementById('loadStage');
+      
+      document.getElementById('step2-dashboard').style.display = 'none';
+      loader.style.display = 'block'; 
+      bar.style.width = '10%';
+      startMatrix();
+
+      stageTxt.textContent = "SCRUBBING PRIVATE DATA...";
+      bar.style.width = '40%';
+      const { sanitizedText, logEntries } = sanitizeContent(rawText);
+
+      processedData = { original: rawText, sanitized: sanitizedText, logs: logEntries, kbFormat: "" };
+
+      if (mode === 'optimize') {
+          stageTxt.textContent = "GENERATING KB STRUCTURE...";
+          bar.style.width = '70%';
+          
+          try {
+              const aiResponse = await callGeminiAPI(sanitizedText, apiKey, 'kb');
+              processedData.kbFormat = aiResponse;
+              bar.style.width = '100%';
+              setTimeout(goToStep2, 500);
+          } catch (error) {
+              alert("API Error: " + error.message);
+              stopMatrix();
+              document.getElementById('loader').style.display = 'none';
+              resetEngine();
+          }
+      } else {
+          bar.style.width = '100%';
+          setTimeout(goToStep2, 500);
+      }
+  }, 400); 
+}
+
+function sanitizeContent(text) {
+    let sanitizedText = text;
+    let logEntries = [];
+    
+    function logReplace(type, regex, replacement) {
+        let matches = sanitizedText.match(regex);
+        if (matches) {
+            [...new Set(matches)].forEach(match => {
+                sanitizedText = sanitizedText.split(match).join(replacement);
+                logEntries.push({ type: type, original: match, replacement: replacement });
+            });
+        }
+    }
+
+    sanitizedText = sanitizedText.replace(/\n{3,}/g, '\n\n').trim();
+    const ipv6Regex = /\b(?:[A-Fa-f0-9]{1,4}:){2,7}[A-Fa-f0-9]{0,4}\b/g;
+    logReplace("IPv6 Address", ipv6Regex, "2001:db8::1");
+    const macRegex = /\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g;
+    logReplace("MAC Address", macRegex, "00:00:5e:00:53:01");
+    const ipRegex = /\b(?!(?:10|127|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)\.)(?:\d{1,3}\.){3}\d{1,3}\b/g;
+    logReplace("Public IP", ipRegex, "198.51.100.1");
+
+    const promptRegex = /\b([a-zA-Z0-9_-]+)@([a-zA-Z0-9_.-]+)(>|#)/g;
+    let promptMatches = [...sanitizedText.matchAll(promptRegex)];
+    if (promptMatches.length > 0) {
+        [...new Set(promptMatches.map(m => m[0]))].forEach(promptStr => {
+            let replacement = promptStr.replace(promptRegex, "root@router$3");
+            sanitizedText = sanitizedText.split(promptStr).join(replacement);
+            logEntries.push({ type: "Hostname / User", original: promptStr, replacement: replacement });
+        });
+    }
+
+    const snRegex = /\b(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])([A-Z0-9]{3,})([A-Z0-9]{4})\b/g;
+    let snMatches = [...sanitizedText.matchAll(snRegex)];
+    if (snMatches.length > 0) {
+        [...new Set(snMatches.map(m => m[0]))].forEach(sn => {
+            let replacement = sn.replace(snRegex, "$10000");
+            sanitizedText = sanitizedText.split(sn).join(replacement);
+            logEntries.push({ type: "Serial Number", original: sn, replacement: replacement });
+        });
+    }
+
+    sanitizedText = sanitizedText.replace(/(https?|ftp|scp):\/\/[^\s]+/gi, (m, p1) => {
+        let rep = `${p1}://example.com/dir`;
+        logEntries.push({ type: "URL / Path", original: m, replacement: rep });
+        return rep;
+    });
+
+    sanitizedText = sanitizedText.replace(/\b[a-zA-Z0-9.-]+\.(com|net|org|co|us|info)\b/gi, (m, p1) => {
+        let rep = `example.${p1}`;
+        logEntries.push({ type: "Domain / Server", original: m, replacement: rep });
+        return rep;
+    });
+
+    sanitizedText = sanitizedText.replace(/\b[\w-]+\.(tgz|tar\.gz|log|conf|txt|pcap)\b/gi, (m, p1) => {
+        let rep = `archive.${p1}`;
+        logEntries.push({ type: "File Name", original: m, replacement: rep });
+        return rep;
+    });
+
+    sanitizedText = sanitizedText.replace(/(description\s+)"([^"]+)"/gi, (m, p1, p2) => {
+        logEntries.push({ type: "Description", original: p2, replacement: "core-uplink" });
+        return `${p1}"core-uplink"`;
+    });
+    sanitizedText = sanitizedText.replace(/(Description:\s*)(.+)/gi, (m, p1, p2) => {
+        logEntries.push({ type: "Description", original: p2, replacement: "core-uplink" });
+        return `${p1}core-uplink`;
+    });
+
+    sanitizedText = sanitizedText.replace(/(group|peer-group)\s+([a-zA-Z0-9_-]+)/gi, (m, p1, p2) => {
+        logEntries.push({ type: "BGP Group", original: p2, replacement: "external-peers" });
+        return `${p1} external-peers`;
+    });
+
+    sanitizedText = sanitizedText.replace(/(routing-instance|vrf)\s+([a-zA-Z0-9_-]+)/gi, (m, p1, p2) => {
+        logEntries.push({ type: "VRF", original: p2, replacement: "tenant-vrf" });
+        return `${p1} tenant-vrf`;
+    });
+
+    sanitizedText = sanitizedText.replace(/(vlan|vlan-id)\s+([a-zA-Z0-9_-]+)/gi, (m, p1, p2) => {
+        logEntries.push({ type: "VLAN", original: p2, replacement: "vlan-100" });
+        return `${p1} vlan-100`;
+    });
+
+    sanitizedText = sanitizedText.replace(/(community|community-name)\s+([a-zA-Z0-9_-]+)/gi, (m, p1, p2) => {
+        logEntries.push({ type: "SNMP Community", original: p2, replacement: "public" });
+        return `${p1} public`;
+    });
+
+    sanitizedText = sanitizedText.replace(/\b(CKT|SVC)-[a-zA-Z0-9-]+\b/gi, (m) => {
+        logEntries.push({ type: "Circuit/Service ID", original: m, replacement: "CKT-10000" });
+        return "CKT-10000";
+    });
+
+    sanitizedText = sanitizedText.replace(/(?:as|local-as|peer-as|autonomous-system)\s+(\d{2,10})/gi, (m) => {
+        logEntries.push({ type: "AS Number", original: m, replacement: "65000" });
+        return m.replace(/\d{2,10}/, "65000");
+    });
+
+    return { sanitizedText, logEntries };
+}
+
+async function callGeminiAPI(text, apiKey, taskType) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
+    
+    let systemPrompt = "";
+    if (taskType === 'kb') {
+        systemPrompt = `You are an expert Technical Support Engineer writing Knowledge Base (KB) articles. 
+        Draft a KB based on the provided content in exactly 4 sections: Title, Description, Symptoms, and Solution.
+        Format it cleanly using STRICT HTML tags (<h3> for section headers, <pre><code> for log blocks, <ul>/<li> for lists).
+        Rules:
+        1. Ensure the content is in an instructive format.
+        2. The Description MUST NOT contain the solution or RCA; those belong in the Solution section.
+        3. The Description must start with 'This article describes...' or 'This article explains...'.
+        4. You MUST wrap all standard paragraph text in <p> tags. Do not use raw newlines for paragraphs. Do not use Markdown formatting, use HTML tags instead.`;
+    } else if (taskType === 'swarm') {
+        systemPrompt = `You are a Senior JTAC Escalation Support Engineer. 
+        Your task is to take the provided raw Swarm input data and enhance, professionalize, and optimize it into a pristine L2/L3 Handoff Template.
+        Correct grammar, clarify technical ambiguity, and ensure it sounds highly professional and analytical. 
+        Format the output entirely in clean HTML. Use <h3> for the 14 standard Swarm section headers sequentially from 1 to 14, and <p> or <ul>/<li> for the content. Do not output Markdown. 
+        Do not invent new facts. Note: Use 'Escalation Manager' (EM) and 'Service Manager' (SM) if referring to them in the text.`;
+    }
+
+    const payload = { contents: [{ parts: [{ text: systemPrompt + "\n\nRaw Content:\n" + text }] }] };
+
+    const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!response.ok) {
+        let errMsg = `HTTP Error ${response.status}`;
+        try { const err = await response.json(); errMsg = err.error.message || errMsg; } catch(e) {}
+        throw new Error(errMsg);
+    }
+    const data = await response.json();
+    if (!data.candidates || data.candidates.length === 0) throw new Error("API returned no data.");
+    if (!data.candidates[0].content || !data.candidates[0].content.parts) throw new Error(`API response blocked. Reason: ${data.candidates[0].finishReason || "UNKNOWN"}`);
+
+    return data.candidates[0].content.parts[0].text;
+}
+
+function goToStep2() {
+  stopMatrix();
+  document.getElementById('loader').style.display = 'none';
+  
+  const dashboard = document.getElementById('step2-dashboard');
+  const wrapper = document.getElementById('step2-wrapper');
+  
+  dashboard.style.display = 'block';
+  void wrapper.offsetWidth; 
+  wrapper.className = "card-wrapper enter-right";
+  
+  const removedText = document.getElementById('removed-log-text');
+  const removedContainer = document.getElementById('removed-log-container');
+  const display = document.getElementById('output-display');
+  
+  if (activeMode === 'swarm') {
+      removedContainer.style.display = 'none';
+      document.getElementById('output-title').innerHTML = "GENERATED SWARM TEMPLATE";
+      display.style.padding = "30px";
+      display.style.whiteSpace = "normal";
+      let cleanHtml = processedData.swarmFormat.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/```html/g, '').replace(/```/g, ''); 
+      display.innerHTML = cleanHtml;
+      return;
+  }
+
+  if (processedData.logs && processedData.logs.length > 0) {
+     removedContainer.style.display = 'block';
+     let html = "";
+     processedData.logs.forEach(log => {
+        html += `<div class="removed-item-header"><div><span class="badge">MASKED</span> <strong>${log.type}</strong>: ${escapeHtml(log.original)}</div><div class="replacement">-> ${escapeHtml(log.replacement)}</div></div>`;
+     });
+     removedText.innerHTML = html;
+  } else {
+     removedContainer.style.display = 'none';
+  }
+
+  if (activeMode === 'optimize') {
+      document.getElementById('output-title').innerHTML = "FINAL AI-GENERATED KB ARTICLE";
+      display.style.padding = "30px";
+      display.style.whiteSpace = "normal";
+      let cleanHtml = processedData.kbFormat.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      cleanHtml = cleanHtml.replace(/```html/g, '').replace(/```/g, ''); 
+      display.innerHTML = cleanHtml;
+  } else if(activeMode === 'sanitize') {
+      document.getElementById('output-title').innerHTML = "SANITIZED RAW CONTENT";
+      display.style.padding = "0"; 
+      display.style.whiteSpace = "pre-wrap";
+      let safeText = escapeHtml(processedData.sanitized);
+      const errorPattern = /^(.*(?:error|fail|panic|critical|fatal|timeout|unreachable|not found|dirty bufs|exception|major alarm|minor alarm|alarm).*)$/gim;
+      let formattedText = safeText.replace(errorPattern, '<strong style="color: var(--red);">$1</strong>');
+      display.innerHTML = `<pre style="font-family: 'Courier New', Courier, monospace; font-size: 14px; background: transparent; border: none; padding: 20px; margin: 0; white-space: pre-wrap; word-wrap: break-word;">${formattedText}</pre>`;
+  }
+}
+
+function resetEngine() {
+  document.getElementById('step2-wrapper').className = "card-wrapper exit-right";
+  setTimeout(() => {
+    document.getElementById('step2-dashboard').style.display = 'none';
+    
+    if (currentApp === 'kb') {
+        document.getElementById('kbPanel').style.opacity = '1';
+        document.getElementById('kbPanel').style.pointerEvents = 'all';
+        document.getElementById('rawInput').style.height = '350px';
+    } else if (currentApp === 'swarm') {
+        document.getElementById('swarmPanel').style.opacity = '1';
+        document.getElementById('swarmPanel').style.pointerEvents = 'all';
+    }
+    
+    document.getElementById('loader').style.display = 'none'; 
+  }, 350); 
+}
+
+function copyToClipboard() {
+  let textToCopy = "";
+  
+  if (activeMode === 'swarm') {
+      textToCopy = processedData.swarmPlainText;
+  } else {
+      textToCopy = document.getElementById('output-display').innerText;
+  }
+
+  navigator.clipboard.writeText(textToCopy).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg> Copied Successfully!`;
+    setTimeout(() => { 
+        btn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg> Copy Content`; 
+    }, 2000);
+  });
+}
+</script>
+</body>
+</html>

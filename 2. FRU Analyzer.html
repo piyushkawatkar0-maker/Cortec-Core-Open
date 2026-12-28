@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FRU Removal/Insertion Analyzer · Juniper</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Glassmorphism Variables */
+  --surface:  rgba(255, 255, 255, 0.70);
+  --surface2: rgba(255, 255, 255, 0.40);
+  --surface-hover: rgba(255, 255, 255, 0.85);
+  --border:   rgba(255, 255, 255, 0.6);
+  --border2:  rgba(255, 255, 255, 1);
+  
+  --ink:      #0F172A;
+  --ink2:     #334155;
+  --muted:    #475569;
+  --faint:    #64748B;
+  
+  /* Premium Violet/Purple Accents */
+  --blue:     #9333EA; 
+  --blue-lt:  rgba(147, 51, 234, 0.08);
+  --blue-md:  #A855F7;
+  
+  --green:    #059669;
+  --green-lt: rgba(16, 185, 129, 0.15);
+  --green-bd: rgba(16, 185, 129, 0.3);
+  
+  --red:      #E11D48;
+  --red-lt:   rgba(225, 29, 72, 0.1);
+  --red-bd:   rgba(225, 29, 72, 0.3);
+  
+  --gold:     #D97706;
+  --gold-lt:  rgba(245, 158, 11, 0.15);
+  
+  /* Glass Shadows */
+  --sh-glass: 0 8px 32px 0 rgba(147, 51, 234, 0.05);
+  --sh-md:    0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.02);
+  --sh-lg:    0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  
+  --r: 12px;
+  --r2: 24px;
+  
+  --sans:  'Outfit', sans-serif;
+  --mono:  'JetBrains Mono', monospace;
+  --ease: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+body.dark-theme {
+  --surface: rgba(15, 23, 42, 0.70);
+  --surface2: rgba(30, 41, 59, 0.40);
+  --surface-hover: rgba(30, 41, 59, 0.85);
+  --border: rgba(51, 65, 85, 0.8);
+  --border2: rgba(71, 85, 105, 1);
+  --ink: #F8FAFC;
+  --ink2: #CBD5E1;
+  --muted: #94A3B8;
+  --faint: #475569;
+  --blue: #A855F7; 
+  --blue-md: #C084FC;
+  background-color: #020617;
+}
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html { scroll-behavior:smooth; }
+
+body {
+  background-color: #fdf4ff; 
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  position: relative;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+/* ── Rich Animated Flowing Liquid Background ── */
+.bg-mesh {
+  position: fixed;
+  top: 0; left: 0; width: 100vw; height: 100vh;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(135deg, #fdf4ff 0%, #f3e8ff 50%, #fae8ff 100%);
+  background-size: 200% 200%;
+  animation: bgGradientFlow 15s ease infinite;
+  pointer-events: none;
+  transition: background 0.4s ease;
+}
+body.dark-theme .bg-mesh {
+  background: radial-gradient(circle at 10% 20%, rgba(168, 85, 247, 0.1), transparent 40%),
+              radial-gradient(circle at 90% 80%, rgba(59, 130, 246, 0.05), transparent 35%);
+}
+
+@keyframes bgGradientFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.flow-wave {
+  position: absolute;
+  filter: blur(80px);
+  opacity: 0.5;
+  border-radius: 50%;
+  animation: flowWaveAnim 25s infinite alternate ease-in-out;
+}
+body.dark-theme .flow-wave { display: none; }
+
+.wave-1 { width: 120vw; height: 70vh; background: #f5d0fe; top: -20vh; left: -10vw; transform-origin: center; }
+.wave-2 { width: 90vw; height: 90vh; background: #d8b4fe; bottom: -20vh; right: -20vw; animation-delay: -7s; animation-duration: 30s; }
+.wave-3 { width: 100vw; height: 60vh; background: #e9d5ff; top: 30vh; left: -20vw; animation-delay: -3s; animation-duration: 20s; }
+
+@keyframes flowWaveAnim {
+  0% { transform: scale(1) rotate(0deg) translate(0, 0); border-radius: 50%; }
+  33% { transform: scale(1.1) rotate(5deg) translate(3vw, 4vh); border-radius: 40% 60% 50% 50%; }
+  66% { transform: scale(0.95) rotate(-5deg) translate(-2vw, 8vh); border-radius: 60% 40% 60% 40%; }
+  100% { transform: scale(1.05) rotate(3deg) translate(0, -3vh); border-radius: 50%; }
+}
+
+.particles-container { position: absolute; width: 100%; height: 100%; top: 0; left: 0; }
+.particle { position: absolute; background: #fff; border-radius: 50%; box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.9), 0 0 24px 6px rgba(216, 180, 254, 0.6); animation: floatUp linear infinite; opacity: 0; }
+body.dark-theme .particle { box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.8), 0 0 24px 6px rgba(168, 85, 247, 0.4); }
+@keyframes floatUp { 0% { transform: translateY(5vh) scale(0.8); opacity: 0; } 15% { opacity: 1; transform: translateY(-10vh) scale(1); } 85% { opacity: 1; transform: translateY(-80vh) scale(1.2); } 100% { transform: translateY(-100vh) scale(0.8); opacity: 0; } }
+.p1 { width: 4px; height: 4px; left: 15%; bottom: -5%; animation-duration: 18s; animation-delay: 0s; } .p2 { width: 7px; height: 7px; left: 35%; bottom: -10%; animation-duration: 25s; animation-delay: 5s; } .p3 { width: 3px; height: 3px; left: 55%; bottom: -5%; animation-duration: 20s; animation-delay: 2s; } .p4 { width: 6px; height: 6px; left: 75%; bottom: -15%; animation-duration: 22s; animation-delay: 8s; } .p5 { width: 5px; height: 5px; left: 85%; bottom: -5%; animation-duration: 28s; animation-delay: 1s; } .p6 { width: 8px; height: 8px; left: 10%; bottom: -20%; animation-duration: 24s; animation-delay: 12s; } .p7 { width: 3px; height: 3px; left: 45%; bottom: -10%; animation-duration: 19s; animation-delay: 15s; } .p8 { width: 5px; height: 5px; left: 65%; bottom: -5%; animation-duration: 26s; animation-delay: 7s; } .p9 { width: 4px; height: 4px; left: 90%; bottom: -15%; animation-duration: 21s; animation-delay: 10s; } .p10 { width: 6px; height: 6px; left: 25%; bottom: -5%; animation-duration: 27s; animation-delay: 18s; }
+
+/* ── Premium Cinematic Transition ── */
+#page-transition {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+  z-index: 999999; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.pt-panel {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  transform: translateY(100%); will-change: transform;
+}
+.pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+.pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+.pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+
+.pt-logo {
+   position: relative; z-index: 10;
+   display: flex; align-items: center; gap: 16px;
+   font-family: var(--sans); font-size: 48px; font-weight: 800; color: #fff;
+   letter-spacing: 0.15em; text-transform: uppercase;
+   opacity: 0; transform: scale(0.9);
+   transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pt-logo em { color: transparent; font-style: normal; background: linear-gradient(135deg, #e9d5ff, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(168, 85, 247, 0.4); }
+
+#page-transition.is-loading { pointer-events: all; }
+#page-transition.is-loading .pt-panel { transform: translateY(0); transition: none; }
+#page-transition.is-loading .pt-logo { opacity: 1; transform: scale(1); transition: none; }
+
+#page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-loaded .pt-logo { opacity: 0; transform: scale(1.1); transition: opacity 0.3s ease, transform 0.4s ease; }
+
+#page-transition.is-leaving { pointer-events: all; }
+#page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-leaving .pt-logo { opacity: 1; transform: scale(1); transition: opacity 0.3s ease 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s; }
+
+/* ── Header ─────────────────────────────── */
+header {
+  position: sticky; top:0; z-index:100;
+  background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  border-bottom: 1px solid var(--border); box-shadow: var(--sh-glass);
+  animation: fadeUp 0.8s var(--ease-spring) both;
+  transition: background-color 0.4s ease, border-color 0.4s ease;
+}
+body.dark-theme header { background: rgba(15, 23, 42, 0.6); border-bottom-color: rgba(51, 65, 85, 0.8); }
+
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(30px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+.hdr { max-width:1440px; margin:0 auto; padding: 0 40px; height:80px; display:flex; align-items:center; }
+
+.cortex-back-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--surface-solid, #fff); padding: 8px 16px; border-radius: 100px;
+  border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  color: var(--ink); text-decoration: none; font-family: var(--sans, 'Outfit', sans-serif); font-weight: 700; font-size: 14px;
+  cursor: pointer; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0;
+}
+body.dark-theme .cortex-back-btn { background: rgba(30,41,59,0.9); border-color: rgba(51,65,85,1); color: #fff; }
+.cortex-back-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(147, 51, 234, 0.2); color: var(--blue); border-color: var(--blue); }
+
+.hdr-sep { width:1px; height:32px; background:var(--faint); opacity: 0.2; flex-shrink:0; margin: 0 20px; }
+
+.hdr-title { font-family: var(--sans); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); line-height:1; display: flex; align-items: center; gap: 10px; }
+.hdr-title em { color: var(--blue); font-style:normal; font-weight: 500; }
+.hdr-sub { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
+
+.theme-toggle { background: var(--surface-solid, #fff); border: 1px solid var(--border); color: var(--ink); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.05); flex-shrink: 0; }
+body.dark-theme .theme-toggle { background: rgba(30,41,59,0.9); border-color: rgba(71,85,105,1); color: #fff; }
+.theme-toggle:hover { transform: rotate(15deg) scale(1.1); border-color: var(--blue); color: var(--blue); }
+
+/* ── Main ───────────────────────────────── */
+main { position:relative; z-index:1; max-width:1440px; margin:0 auto; padding: 60px 40px 100px; }
+.glass-panel { background: var(--surface); backdrop-filter: blur(24px) saturate(1.2); -webkit-backdrop-filter: blur(24px) saturate(1.2); border: 1px solid var(--border); box-shadow: var(--sh-glass); border-radius: var(--r2); transition: background-color 0.4s ease, border-color 0.4s ease;}
+body.dark-theme .glass-panel { background: var(--surface); border-color: var(--border); }
+
+/* ── Drop Zone ──────────────────────────── */
+#dropzone { padding: 80px 48px; text-align: center; cursor: pointer; transition: all var(--ease); position:relative; overflow:hidden; animation: fadeUp 0.8s var(--ease-spring) 0.2s both; }
+#dropzone::before { content:''; position:absolute; inset:0; background: radial-gradient(circle at 50% -20%, rgba(255,255,255,0.8), transparent 70%); pointer-events:none; opacity: 1; }
+body.dark-theme #dropzone::before { background: radial-gradient(circle at 50% -20%, rgba(14, 165, 233, 0.1), transparent 70%); }
+#dropzone:hover, #dropzone.drag-over { background: var(--surface-hover); border-color: var(--border2); box-shadow: var(--sh-lg); transform: translateY(-4px); }
+#dropzone.processing { transform: scale(0.98); opacity: 0.8; pointer-events: none; }
+.dz-icon { display:inline-flex; align-items:center; justify-content:center; width:88px; height:88px; background: linear-gradient(135deg, #fff, #faf5ff); border: 1px solid var(--border2); border-radius:28px; font-size:40px; margin-bottom:28px; box-shadow: var(--sh-md), 0 0 0 0 rgba(168, 85, 247, 0.4); color: var(--blue); animation: float 6s ease-in-out infinite, pulseGlow 3s infinite; }
+body.dark-theme .dz-icon { background: linear-gradient(135deg, #1e293b, #0f172a); }
+@keyframes pulseGlow { 0% { box-shadow: var(--sh-md), 0 0 0 0 rgba(168, 85, 247, 0.4); } 70% { box-shadow: var(--sh-md), 0 0 0 15px rgba(168, 85, 247, 0); } 100% { box-shadow: var(--sh-md), 0 0 0 0 rgba(168, 85, 247, 0); } }
+.dz-title { font-family: var(--sans); font-size:36px; font-weight:700; letter-spacing:-0.03em; color:var(--ink); margin-bottom:16px; }
+.dz-desc { font-size:16px; color:var(--muted); margin-bottom:40px; line-height:2; }
+.dz-desc code { font-family:var(--mono); font-size:13px; font-weight: 600; background: rgba(255,255,255,0.9); border:1px solid rgba(255,255,255,1); box-shadow: 0 2px 4px rgba(0,0,0,0.05); color:var(--ink); padding:4px 10px; border-radius:8px; transition: background 0.3s; }
+body.dark-theme .dz-desc code { background: rgba(30,41,59,0.9); border-color: rgba(71,85,105,1); color: #fff;}
+#dropzone:hover .dz-desc code { background: var(--surface-solid, #fff); }
+
+.btn-primary { display:inline-flex; align-items:center; gap:10px; background: linear-gradient(135deg, #4C1D95, #6D28D9); color:#fff; font-family:var(--sans); font-size:15px; font-weight:600; letter-spacing:0.04em; padding:16px 40px; border:none; border-radius:100px; cursor:pointer; box-shadow: 0 10px 25px -5px rgba(109, 40, 217, 0.4); transition: all var(--ease-spring); }
+.btn-primary:hover { background: linear-gradient(135deg, #3B0764, #5B21B6); box-shadow: 0 15px 35px -5px rgba(109, 40, 217, 0.5); transform: translateY(-4px) scale(1.02); }
+.btn-primary:active { transform: translateY(0) scale(0.98); }
+#fileInput { display:none; }
+
+/* ── Progress ───────────────────────────── */
+#progress-area { display:none; padding:40px 48px; margin-top:24px; }
+.prog-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.prog-label { font-family:var(--sans); font-size:15px; font-weight:700; color:var(--ink); }
+.prog-pct   { font-family:var(--mono); font-size:16px; font-weight:700; color:var(--blue); }
+.prog-track { background: rgba(255,255,255,0.7); border:1px solid var(--border); height:12px; border-radius:100px; overflow:hidden; position: relative; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
+body.dark-theme .prog-track { background: rgba(30,41,59,0.7); }
+.prog-fill { height:100%; background: linear-gradient(90deg, #d8b4fe, #c084fc, #a855f7); background-size: 200% 100%; width:0%; transition:width 0.4s ease; border-radius:100px; animation: bgGradientFlow 3s linear infinite; }
+.prog-detail { font-family:var(--mono); font-size:13px; color:var(--muted); margin-top:16px; font-weight:500;}
+
+/* ── Stats ──────────────────────────────── */
+#stats-bar { display:none; grid-template-columns: repeat(4,1fr); gap:24px; margin-top:48px; margin-bottom: 32px;}
+.stat-card { padding:32px; transition:all var(--ease-spring); position:relative; overflow:hidden; }
+.stat-card:hover { background: var(--surface-hover); box-shadow:var(--sh-lg); transform:translateY(-6px) scale(1.01); }
+.stat-card::before { content:''; position:absolute; left:0; right:0; top:0; height:6px; border-radius:var(--r2) var(--r2) 0 0; }
+.stat-card.total::before { background:linear-gradient(90deg,#d8b4fe,#c084fc); }
+.stat-card.ins::before   { background:linear-gradient(90deg,#43e97b,#38f9d7); }
+.stat-card.rem::before   { background:linear-gradient(90deg,#ff0844,#ffb199); }
+.stat-card.files::before { background:linear-gradient(90deg,#f6d365,#fda085); }
+.stat-card.clickable { cursor:pointer; }
+.stat-eyebrow { font-family:var(--sans); font-size:13px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--muted); margin-bottom:16px; }
+.stat-value { font-family:var(--sans); font-size:56px; font-weight:700; line-height:1; letter-spacing:-0.04em; margin-bottom:8px; color: var(--ink); }
+.stat-hint { font-size:13px; font-weight:500; color:var(--faint); margin-top: 12px; transition: color 0.3s ease;}
+.stat-card.clickable:hover .stat-hint { color: var(--blue); }
+
+/* ── Files panel ─────────────────────────── */
+#files-panel { display:none; margin-bottom:32px; overflow:hidden; }
+.fp-hdr { padding:20px 32px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,0.5); cursor:pointer; background: rgba(255,255,255,0.6); transition:background var(--ease); }
+body.dark-theme .fp-hdr { background: rgba(30,41,59,0.6); border-bottom-color: var(--border); }
+.fp-hdr:hover { background:rgba(255,255,255,0.9); }
+body.dark-theme .fp-hdr:hover { background: rgba(30,41,59,0.9); }
+.fp-hdr-label { font-family:var(--sans); font-size:13px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink); }
+.fp-hdr-toggle { font-family:var(--mono); font-size:12px; font-weight:600; color:var(--muted); }
+#files-list { padding:24px 32px; display:flex; flex-wrap:wrap; gap:12px; }
+.file-chip { font-family:var(--mono); font-size:13px; font-weight:600; padding:8px 16px; border-radius:100px; border:1px solid; white-space:nowrap; transition:all var(--ease); cursor:default; background: var(--surface-solid, #fff); box-shadow: var(--sh-md); animation: popIn 0.4s var(--ease-spring) both; }
+body.dark-theme .file-chip { background: rgba(30,41,59,0.9); }
+@keyframes popIn { from { opacity: 0; transform: scale(0.8) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.file-chip:hover { transform:translateY(-2px) scale(1.05); box-shadow:var(--sh-lg); }
+.file-chip.messages-file { color:var(--blue); border-color:rgba(147, 51, 234, 0.2); }
+.file-chip.chassisd-file { color:var(--gold); border-color:rgba(245, 158, 11, 0.2); }
+.file-chip.inventory-file { color:var(--green); border-color:rgba(16, 185, 129, 0.2); }
+
+/* ── Unified Toolbar (Tabs + Controls) ── */
+#app-toolbar {
+  display: none; 
+  flex-wrap: wrap; 
+  gap: 20px; 
+  align-items: center; 
+  justify-content: space-between; 
+  margin-bottom: 24px; 
+  padding: 16px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  box-shadow: var(--sh-md);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+}
+
+.view-tabs { display: flex; gap: 8px; flex-wrap: wrap;}
+.view-tab { background: transparent; border: none; padding: 12px 24px; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; transition: all var(--ease); border-radius: 100px; }
+.view-tab:hover { color: var(--ink); background: rgba(255,255,255,0.5); }
+body.dark-theme .view-tab:hover { background: rgba(30,41,59,0.5); color: #fff; }
+.view-tab.active { color: #fff; background: var(--blue); box-shadow: 0 4px 12px rgba(147, 51, 234, 0.3); }
+
+.controls-right { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.txt { background:rgba(255,255,255,0.7); border:1px solid var(--border); color:var(--ink); font-family:var(--sans); font-size:14px; font-weight: 500; padding:12px 20px; border-radius:100px; outline:none; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); transition:all var(--ease); width: 280px;}
+body.dark-theme .txt { background: rgba(15,23,42,0.7); color: #fff; }
+.txt:focus { background: var(--surface-solid, #fff); border-color:var(--blue-md); box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.15), var(--sh-md); }
+body.dark-theme .txt:focus { background: rgba(30,41,59,0.9); }
+.txt::placeholder { color:var(--faint); font-weight: 400;}
+
+.btn-export { display:inline-flex; align-items:center; gap:8px; background:var(--surface-solid, #fff); border:1px solid var(--border2); color:var(--ink); font-family:var(--sans); font-size:13px; font-weight:700; letter-spacing:0.02em; padding:12px 24px; border-radius:100px; cursor:pointer; box-shadow:var(--sh-md); transition:all var(--ease); }
+body.dark-theme .btn-export { background: #1e293b; color: #fff; border-color: #334155; }
+.btn-export:hover { background:var(--surface-hover, #FDF4FF); box-shadow:var(--sh-lg); transform:translateY(-2px); border-color: var(--blue-md); color: var(--blue); }
+body.dark-theme .btn-export:hover { background: rgba(51,65,85,1); }
+.btn-export:active { transform:translateY(0); }
+
+#result-count { font-family:var(--sans); font-size:14px; font-weight: 600; color:var(--muted); margin-bottom: 12px; display: none; padding-left: 8px;}
+
+/* ── Tables & Sections ─────────────────────────────── */
+#table-wrap, #view-inventory, #view-fpc { display:none; margin-top:0; overflow:hidden; }
+.inner-section { padding: 32px 32px 48px 32px; }
+.section-title { font-family: var(--sans); font-size: 20px; font-weight: 700; color: var(--ink); margin-bottom: 20px; display: flex; align-items: center; gap: 12px; }
+.section-title::before { content: ''; display: inline-block; width: 6px; height: 20px; background: var(--blue-md); border-radius: 4px; }
+
+table { width:100%; border-collapse:collapse; background: rgba(255,255,255,0.5); }
+body.dark-theme table { background: rgba(15,23,42,0.5); }
+thead { background:rgba(255,255,255,0.9); border-bottom:1px solid var(--border); }
+body.dark-theme thead { background: rgba(30,41,59,0.9); }
+thead th { font-family:var(--sans); font-size:13px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink2); padding:20px 24px; text-align:left; white-space:nowrap; }
+thead th:first-child { padding-left:32px; }
+tbody tr { border-bottom:1px solid rgba(255,255,255,0.6); transition:all 0.2s ease; }
+body.dark-theme tbody tr { border-bottom-color: rgba(51,65,85,0.6); }
+tbody tr:last-child { border-bottom:none; }
+tbody tr:hover { background:var(--surface-solid, #fff); transform: scale(1.002); box-shadow: var(--sh-md); position: relative; z-index: 10; }
+body.dark-theme tbody tr:hover { background: #1e293b; }
+td { padding:18px 24px; vertical-align:middle; line-height:1.6; }
+td:first-child { padding-left:32px; }
+td.num  { color:var(--faint); font-family:var(--mono); font-size:13px; font-weight:600; width:56px; }
+td.ts   { font-family:var(--mono); font-size:13.5px; font-weight:500; color:var(--muted); white-space:nowrap; }
+td.src  { font-family:var(--mono); font-size:13px; font-weight:600; color:var(--blue); white-space:nowrap; }
+td.fru  { font-family:var(--sans); font-size:15px; font-weight:700; color:var(--ink); white-space:nowrap; }
+td.msg  { font-family:var(--mono); font-size:13px; color:var(--ink2); max-width:600px; word-break:break-word; }
+
+/* Sub-Tabs / Segments inside FPC View */
+.seg { display:inline-flex; background:rgba(255,255,255,0.6); border:1px solid var(--border); border-radius:100px; padding:6px; gap:6px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); }
+body.dark-theme .seg { background: rgba(30,41,59,0.6); }
+.seg-btn { font-family:var(--sans); font-size:14px; font-weight:600; padding:10px 24px; border:none; border-radius:100px; background:transparent; color:var(--muted); cursor:pointer; transition:all var(--ease); white-space:nowrap; }
+.seg-btn:hover { color: var(--ink); background: rgba(255,255,255,0.5); }
+body.dark-theme .seg-btn:hover { color: #fff; background: rgba(51,65,85,0.5); }
+.seg-btn.active { background:var(--surface-solid, #fff); color:var(--ink); box-shadow:var(--sh-md); color: var(--blue); }
+body.dark-theme .seg-btn.active { background: #1e293b; color: var(--blue); }
+
+.seq-step { margin-bottom: 16px; padding-left: 20px; border-left: 2px solid var(--border2); position: relative; }
+.seq-step:last-child { margin-bottom: 0; border-left-color: transparent; }
+.seq-step::before { content: ''; position: absolute; left: -5px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--blue-md); box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2); }
+.seq-step.remove::before { background: var(--red); box-shadow: 0 0 0 3px var(--red-lt); }
+.seq-step.insert::before { background: var(--green); box-shadow: 0 0 0 3px var(--green-lt); }
+
+.badge { display:inline-flex; align-items:center; gap:8px; font-family:var(--sans); font-size:13px; font-weight:700; letter-spacing:0.08em; padding:8px 16px; border-radius:100px; white-space:nowrap; }
+.badge::before { content:''; width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.badge.cli    { background:var(--blue-lt); color:var(--blue); border:1px solid rgba(147, 51, 234, 0.2); }
+.badge.cli::before { background:var(--blue); box-shadow: 0 0 6px var(--blue); }
+.badge.insert { background:var(--green-lt); color:var(--green); border:1px solid var(--green-bd); box-shadow: 0 4px 10px rgba(16,185,129,0.1); }
+.badge.insert::before { background:var(--green); box-shadow: 0 0 6px var(--green); }
+.badge.remove { background:var(--red-lt); color:var(--red); border:1px solid var(--red-bd); box-shadow: 0 4px 10px rgba(225,29,72,0.1); }
+.badge.remove::before { background:var(--red); box-shadow: 0 0 6px var(--red); }
+
+#error-box { display:none; background: rgba(255,255,255,0.9); border:1px solid var(--red-bd); border-left: 6px solid var(--red); padding:24px 32px; font-family:var(--mono); font-size:15px; font-weight: 600; color:var(--red); margin-top:24px; border-radius: var(--r2); }
+body.dark-theme #error-box { background: rgba(30,41,59,0.9); }
+.empty-msg { display:none; text-align:center; padding:100px 24px; background: rgba(255,255,255,0.5); }
+body.dark-theme .empty-msg { background: rgba(15,23,42,0.5); }
+.empty-icon { font-size:56px; margin-bottom:20px; opacity:1; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); }
+.empty-title { font-family:var(--sans); font-size:28px; font-weight:700; color:var(--ink); margin-bottom:12px; }
+.empty-sub { font-size:16px; color:var(--muted); font-weight: 500;}
+
+footer { padding:40px 40px; display:flex; align-items:center; justify-content:space-between; max-width:1440px; margin:80px auto 0; border-top: 1px solid rgba(0,0,0,0.05); }
+body.dark-theme footer { border-top-color: rgba(255,255,255,0.05); }
+.footer-brand { font-family:var(--sans); font-size:20px; font-weight:700; color:var(--muted); letter-spacing: -0.02em;}
+.footer-note  { font-family:var(--mono); font-size:13px; font-weight:500; color:var(--faint); }
+
+::-webkit-scrollbar { width:10px; height:10px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:rgba(0,0,0,0.15); border-radius:5px; border: 2px solid #FDF4FF;}
+body.dark-theme ::-webkit-scrollbar-thumb { border-color: #020617; background: rgba(255,255,255,0.15); }
+::-webkit-scrollbar-thumb:hover { background:rgba(0,0,0,0.3); }
+
+.anim { animation: fadeUp 0.6s var(--ease-spring) both; }
+.d1 { animation-delay:0.1s; } .d2 { animation-delay:0.2s; } .d3 { animation-delay:0.3s; }
+</style>
+</head>
+<body>
+
+<svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Hexagon C Logo Gradients -->
+    <linearGradient id="rib1" x1="0%" y1="100%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+    <linearGradient id="rib2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+    <linearGradient id="rib3" x1="100%" y1="100%" x2="0%" y2="0%"> <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="c-core" x1="0%" y1="0%" x2="0%" y2="100%"> <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  </defs>
+</svg>
+
+<div id="page-transition" class="is-loading">
+  <div class="pt-panel pt-panel-3"></div>
+  <div class="pt-panel pt-panel-2"></div>
+  <div class="pt-panel pt-panel-1"></div>
+  <div class="pt-logo">
+      <svg viewBox="0 0 100 100" style="width: 56px; height: 56px; overflow: visible; filter: drop-shadow(0 0 10px rgba(56,189,248,0.5));">
+        <path d="M 11,27.5 L 50,5 L 89,27.5 L 76,35 L 50,20 L 24,35 Z" fill="url(#rib2)"/>
+        <path d="M 89,27.5 L 89,72.5 L 50,95 L 50,80 L 76,65 L 76,35 Z" fill="url(#rib3)"/>
+        <path d="M 50,95 L 11,72.5 L 11,27.5 L 24,35 L 24,65 L 50,80 Z" fill="url(#rib1)"/>
+        <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="#020617" />
+        <path d="M 68,38 L 50,27 L 32,38 L 32,62 L 50,73 L 68,62" fill="none" stroke="url(#c-core)" stroke-width="10" stroke-linejoin="miter" stroke-linecap="square" filter="drop-shadow(0 0 5px rgba(56,189,248,0.8))"/>
+      </svg>
+      Cortex <em>Core</em>
+  </div>
+</div>
+
+<div class="bg-mesh">
+  <div class="flow-wave wave-1"></div>
+  <div class="flow-wave wave-2"></div>
+  <div class="flow-wave wave-3"></div>
+  <div class="particles-container">
+     <div class="particle p1"></div><div class="particle p2"></div><div class="particle p3"></div><div class="particle p4"></div><div class="particle p5"></div><div class="particle p6"></div><div class="particle p7"></div><div class="particle p8"></div><div class="particle p9"></div><div class="particle p10"></div>
+  </div>
+</div>
+
+<header>
+  <div class="hdr">
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <a href="#" onclick="goBackToCore(event)" class="cortex-back-btn" title="Return to Cortex Core">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+      </a>
+      <div style="width:1px; height:32px; background:var(--border); margin: 0 4px;"></div>
+      
+      <div class="hdr-title">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+        FRU Event <em>Scanner</em>
+      </div>
+      <div class="hdr-sep"></div>
+      <div class="hdr-sub">Removal / Insertion · Juniper var/log</div>
+    </div>
+    
+    <div style="margin-left:auto; display:flex; align-items:center; gap:16px;">
+      <div class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <div id="dropzone" class="glass-panel">
+    <div class="dz-icon">📦</div>
+    <div class="dz-title">Drop your var/log bundle here</div>
+    <p class="dz-desc">
+      Accepts <code>.tgz</code> / <code>.tar.gz</code> archives — automatically scans all<br>
+      <code>messages</code> &nbsp;·&nbsp; <code>chassisd</code> &nbsp;·&nbsp; <code>inventory</code><br>
+      All processing runs locally in your browser — zero data transmission.
+    </p>
+    <button class="btn-primary" onclick="document.getElementById('fileInput').click()">
+      <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V2M4 5l4-4 4 4M2 13h12"/></svg>
+      Select Archive
+    </button>
+    <input type="file" id="fileInput" accept=".tgz,.tar.gz,.gz">
+  </div>
+
+  <div id="progress-area" class="glass-panel anim">
+    <div class="prog-row"><span class="prog-label" id="progress-label">Extracting archive…</span><span class="prog-pct" id="progress-pct">0%</span></div>
+    <div class="prog-track"><div class="prog-fill" id="progress-fill"></div></div>
+    <div class="prog-detail" id="progress-detail">Initializing…</div>
+  </div>
+
+  <div id="error-box" class="glass-panel anim"></div>
+
+  <div id="stats-bar">
+    <div class="stat-card glass-panel total anim"><div class="stat-eyebrow">Total Events</div><div class="stat-value" id="stat-total">0</div></div>
+    <div class="stat-card glass-panel ins anim d1"><div class="stat-eyebrow">FRU Insertions</div><div class="stat-value" id="stat-insert">0</div></div>
+    <div class="stat-card glass-panel rem anim d2"><div class="stat-eyebrow">FRU Removals</div><div class="stat-value" id="stat-remove">0</div></div>
+    <div class="stat-card glass-panel files clickable anim d3" onclick="toggleFilesPanel()" title="Click to view scanned files"><div class="stat-eyebrow">Files Scanned</div><div class="stat-value" id="stat-files">0</div><div class="stat-hint">Click to view file list ↓</div></div>
+  </div>
+
+  <div id="files-panel" class="glass-panel anim">
+    <div class="fp-hdr" onclick="toggleFilesPanel()"><span class="fp-hdr-label">Scanned Files Archive</span><span class="fp-hdr-toggle" id="files-toggle">▲ collapse</span></div>
+    <div id="files-list"></div>
+  </div>
+
+  <!-- Unified Application Toolbar -->
+  <div id="app-toolbar" class="anim">
+    <div class="view-tabs" id="view-tabs">
+      <button class="view-tab active" id="tab-events" onclick="switchView('events')">FRU Removal/Insertion Events</button>
+      <button class="view-tab" id="tab-inventory" onclick="switchView('inventory')">Inventory Context</button>
+      <button class="view-tab" id="tab-fpc" onclick="switchView('fpc')">FPC Diagnostics</button>
+    </div>
+    <div class="controls-right">
+      <input class="txt" id="fru-filter" placeholder="Filter by FRU Name (e.g. MIC, FPC)..." oninput="applyFilter()">
+      <button class="btn-export" onclick="exportCSV()"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v9M4 11l4 3 4-3M2 15h12"/></svg> Export CSV</button>
+    </div>
+  </div>
+
+  <div id="result-count" class="anim"></div>
+
+  <!-- 1. Events View -->
+  <div id="table-wrap" class="glass-panel anim">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>State</th>
+          <th>Timestamp</th>
+          <th>Source File</th>
+          <th>FRU Name</th>
+          <th>Message Detail</th>
+        </tr>
+      </thead>
+      <tbody id="event-tbody"></tbody>
+    </table>
+    <div id="empty-events-msg" class="empty-msg"><div class="empty-icon">📂</div><div class="empty-title">No matching events found</div><div class="empty-sub">Try adjusting your FRU filter.</div></div>
+  </div>
+
+  <!-- 2. Inventory View -->
+  <div id="view-inventory" class="glass-panel anim">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>FRU Name</th>
+          <th>Source File</th>
+          <th>Inventory Log Message</th>
+        </tr>
+      </thead>
+      <tbody id="inventory-tbody"></tbody>
+    </table>
+    <div id="empty-inventory-msg" class="empty-msg"><div class="empty-icon">📋</div><div class="empty-title">No inventory data found</div><div class="empty-sub">Enter a component name in the FRU filter to search the inventory logs.</div></div>
+  </div>
+
+  <!-- 3. FPC Auto/CLI View -->
+  <div id="view-fpc" class="glass-panel anim">
+    <div class="inner-section">
+      <div style="display:flex; justify-content:center; margin-bottom: 32px;">
+        <div class="seg">
+          <button class="seg-btn active" id="btn-fpc-cli" onclick="switchFpcView('cli')">1. CLI Reboots</button>
+          <button class="seg-btn" id="btn-fpc-auto" onclick="switchFpcView('auto')">2. Auto Reboots</button>
+          <button class="seg-btn" id="btn-fpc-pfe" onclick="switchFpcView('pfe')">3. PFE Disabled</button>
+        </div>
+      </div>
+      
+      <!-- FPC CLI Section -->
+      <div id="fpc-cli-section">
+        <h3 class="section-title">FPC Rebooted by CLI</h3>
+        <div style="margin-bottom: 32px; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; background: rgba(255,255,255,0.4);">
+          <table><thead><tr><th style="width: 60px;">#</th><th style="width: 120px;">FRU Slot</th><th>Reboot Event Sequence Timeline</th></tr></thead><tbody id="cli-reboots-tbody"></tbody></table>
+          <div id="empty-cli-msg" class="empty-msg" style="padding: 40px 20px;"><div class="empty-sub">No CLI reboot events found.</div></div>
+        </div>
+      </div>
+      
+      <!-- FPC Auto Section -->
+      <div id="fpc-auto-section" style="display:none;">
+        <h3 class="section-title">FPC Auto Rebooted</h3>
+        <div style="border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; background: rgba(255,255,255,0.4);">
+          <table><thead><tr><th style="width: 60px;">#</th><th style="width: 120px;">FRU Slot</th><th>Reboot Event Sequence Timeline</th></tr></thead><tbody id="auto-reboots-tbody"></tbody></table>
+          <div id="empty-auto-msg" class="empty-msg" style="padding: 40px 20px;"><div class="empty-sub">No FPC auto reboot events found.</div></div>
+        </div>
+      </div>
+      
+      <!-- PFE Disabled Section -->
+      <div id="fpc-pfe-section" style="display:none;">
+        <h3 class="section-title">PFE Disabled Events</h3>
+        <div style="border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; background: rgba(255,255,255,0.4);">
+          <table><thead><tr><th style="width: 60px;">#</th><th style="width: 100px;">FRU Slot</th><th style="width: 160px;">Timestamp</th><th style="width: 120px;">Source File</th><th>Log Message</th></tr></thead><tbody id="pfe-disabled-tbody"></tbody></table>
+          <div id="empty-pfe-msg" class="empty-msg" style="padding: 40px 20px;"><div class="empty-sub">No PFE disabled events found.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-brand">FRU Analyzer</div><div class="footer-note">All processing is strictly local · Zero data transmission · Network Engineering Tool</div>
+</footer>
+
+<script>
+// --- Initialization & Theme ---
+window.addEventListener('load', () => { 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.classList.add('is-loaded');
+      pt.classList.remove('is-loading');
+      setTimeout(() => { pt.style.display = 'none'; }, 1000); 
+  }
+});
+
+function goBackToCore(e) { 
+  e.preventDefault(); 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.style.display = 'flex';
+      void pt.offsetWidth;
+      pt.classList.remove('is-loaded');
+      pt.classList.add('is-leaving'); 
+      setTimeout(() => { 
+        if(window.history.length > 1) { window.history.back(); } 
+        else { window.location.href = 'index.html'; }
+      }, 900); 
+  } else {
+      if(window.history.length > 1) { window.history.back(); } 
+      else { window.location.href = 'index.html'; }
+  }
+}
+
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    const pt = document.getElementById('page-transition');
+    if(pt) {
+        pt.style.display = 'flex';
+        pt.classList.remove('is-leaving');
+        pt.classList.add('is-loaded');
+        setTimeout(() => { pt.style.display = 'none'; }, 1000);
+    }
+  }
+});
+
+function toggleTheme() { 
+  document.body.classList.toggle('dark-theme'); 
+}
+
+// --- Global Application State ---
+let allEvents = [];
+let allInventoryLines = [];
+let scannedFiles = [];
+let filesPanelOpen = false;
+let allCliSequences = [];
+let allAutoSequences = [];
+let allPfeDisabled = [];
+
+let activeView = 'events';
+let activeFpcView = 'cli';
+
+// --- Global Filter Regex ---
+let filterRegex = null;
+
+function updateFilterRegex(fru) {
+  if (!fru) {
+      filterRegex = null;
+      return;
+  }
+  
+  let escaped = fru.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let normalized = escaped.replace(/(fpc|mic|pic|cb|pem|pfe)\s+(\d+)/gi, '$1$2'); 
+  let flex = normalized.replace(/(fpc|mic|pic|cb|pem|pfe)(\d+)/gi, '$1\\s*(?:slot\\s*)?$2');
+  
+  try {
+      filterRegex = new RegExp(flex, 'i');
+  } catch(e) {
+      filterRegex = new RegExp(escaped, 'i');
+  }
+}
+
+function matchesFru(targetText) {
+  if (!filterRegex) return true; 
+  if (!targetText) return false;
+  return filterRegex.test(targetText);
+}
+
+// --- Regular Expressions ---
+const FRU_INSERT_RE = /FRU insertion/i; 
+const FRU_REMOVE_RE = /FRU removal/i; 
+const SYSLOG_RE = /^(\w{3}\s+\d{1,2}\s+[\d:.]+)\s+(\S+)\s+(\S+?)(?:\[\d+\])?:\s+(.+)$/;
+const PFE_DISABLE_RE = /fpc(\d+).*?'PFE Disable' action performed/i;
+
+// --- Drag & Drop Event Listeners ---
+const dropzone = document.getElementById('dropzone');
+dropzone.addEventListener('dragover', e => { 
+  e.preventDefault(); 
+  dropzone.classList.add('drag-over'); 
+});
+dropzone.addEventListener('dragleave', () => {
+  dropzone.classList.remove('drag-over');
+});
+dropzone.addEventListener('drop', e => { 
+  e.preventDefault(); 
+  dropzone.classList.remove('drag-over'); 
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); 
+});
+document.getElementById('fileInput').addEventListener('change', e => { 
+  if (e.target.files[0]) handleFile(e.target.files[0]); 
+});
+
+// Helper: Sort rotation files (oldest first: .9.gz -> .0.gz -> .log)
+function getLogAge(name) { 
+  const m = name.match(/\.(\d+)(?:\.gz)?$/); 
+  return m ? parseInt(m[1]) : -1; 
+}
+
+// --- Main File Processing Pipeline ---
+async function handleFile(file) {
+  if (dropzone) dropzone.classList.add('processing');
+  
+  resetUI(); 
+  showProgress(true);
+  setProgress(5, 'Reading file…', `${file.name} (${formatSize(file.size)})`);
+  
+  try {
+    const buf = await file.arrayBuffer(); 
+    setProgress(15, 'Decompressing outer gzip…');
+    
+    let tarData; 
+    try { 
+      tarData = pako.inflate(new Uint8Array(buf)); 
+    } catch(e) { 
+      throw new Error('Cannot decompress — ensure the file is a valid .tgz / .tar.gz archive.'); 
+    }
+    
+    setProgress(30, 'Parsing tar archive…');
+    const tarFiles = parseTar(tarData);
+    
+    // Filter and SORT files so chronological sequence tracking works perfectly
+    const logFiles = tarFiles.filter(f => isTargetFile(f.name));
+    logFiles.sort((a,b) => getLogAge(b.name) - getLogAge(a.name));
+    
+    setProgress(45, `Scanning ${logFiles.length} target file(s) in chronological order…`);
+
+    const dec = new TextDecoder('utf-8', { fatal: false });
+    
+    const events = [];
+    const inventory = [];
+    const scanned = [];
+    const pfeDisabled = [];
+    const cliSequences = [];
+    const autoSequences = [];
+    
+    const fpcCliState = {};
+    const fpcAutoState = {};
+    let done = 0;
+
+    for (const lf of logFiles) {
+      const base = lf.name.split('/').pop();
+      const isInv = base.toLowerCase().startsWith('inventory');
+      
+      let text = '';
+      if (lf.name.toLowerCase().endsWith('.gz')) { 
+        try { 
+          text = dec.decode(pako.inflate(lf.rawBytes)); 
+        } catch(e) { 
+          done++; 
+          continue; 
+        } 
+      } else { 
+        text = dec.decode(lf.rawBytes); 
+      }
+      
+      let found = 0;
+      let currentTs = '';
+      let rollingBuffer = [];
+      
+      for (const line of text.split('\n')) {
+        let matchedSomething = false;
+        
+        let sysMatch = line.match(SYSLOG_RE);
+        if (sysMatch) {
+          currentTs = sysMatch[1]; 
+        } else { 
+          let backupMatch = line.match(/^(\w{3}\s+\d{1,2}\s+[\d:.]+)/); 
+          if (backupMatch) currentTs = backupMatch[1]; 
+        }
+
+        if (isInv) {
+          let invFruName = '';
+          let dashIndex = line.indexOf(' - ');
+          
+          if (dashIndex > -1) {
+              let prefix = line.substring(0, dashIndex);
+              prefix = prefix.replace(/^(\w{3}\s+\d{1,2}\s+[\d:.]+)\s+/, '');
+              let kwMatch = prefix.match(/(FPC|MIC|PIC|CB|PEM|Routing Engine|FPM|Fan|Power|CGX|SCB|RE).*$/i);
+              if (kwMatch) {
+                  invFruName = kwMatch[0].trim();
+              } else {
+                  invFruName = prefix.trim(); 
+              }
+          }
+          inventory.push({ fruName: invFruName, message: line, source: base }); 
+          matchedSomething = true;
+        } 
+        else {
+          let pfeMatch = line.match(PFE_DISABLE_RE);
+          if (pfeMatch) { 
+            pfeDisabled.push({ slot: pfeMatch[1], timestamp: currentTs, source: base, message: line.trim() }); 
+            matchedSomething = true; 
+          }
+
+          let cliMatch = line.match(/Taking\s+(FPC|PIC|MIC|CB|PEM)\s+(\d+).*?offline:\s*Restarted by cli command/i);
+          let autoMatch = line.match(/Dropped IPC connection for FPC\s*(\d+)/i) || line.match(/PPMD:\s+Connection Shutdown\/Closed with PFE:\s+fpc\s*(\d+)/i);
+          
+          if (cliMatch) { 
+            const slot = cliMatch[2]; 
+            fpcCliState[slot] = { 
+              slot: slot, triggerTs: currentTs, triggerMsg: line, triggerFile: base, 
+              contextLogs: null, offlineTs: '', offlineMsg: '', offlineFile: '', 
+              onlineTs: '', onlineMsg: '', onlineFile: '' 
+            }; 
+            cliSequences.push(fpcCliState[slot]); 
+            matchedSomething = true; 
+          }
+          
+          if (autoMatch && !cliMatch) {
+            const slot = autoMatch[1];
+            if (fpcAutoState[slot] && !fpcAutoState[slot].offlineTs) { 
+              fpcAutoState[slot].triggerMsg += '\n' + line; 
+            } else {
+              fpcAutoState[slot] = { 
+                slot: slot, triggerTs: currentTs, triggerMsg: line, triggerFile: base, 
+                contextLogs: [...rollingBuffer], offlineTs: '', offlineMsg: '', offlineFile: '', 
+                onlineTs: '', onlineMsg: '', onlineFile: '' 
+              }; 
+              autoSequences.push(fpcAutoState[slot]);
+            }
+            matchedSomething = true;
+          }
+          
+          let offMatch = line.match(/SNMP trap generated: Fru Offline.*jnxFruSlot\s+(\d+)/i);
+          if (offMatch) {
+            const slot = offMatch[1];
+            if (fpcCliState[slot] && !fpcCliState[slot].offlineTs) { fpcCliState[slot].offlineTs = currentTs; fpcCliState[slot].offlineMsg = line; fpcCliState[slot].offlineFile = base; }
+            if (fpcAutoState[slot] && !fpcAutoState[slot].offlineTs) { fpcAutoState[slot].offlineTs = currentTs; fpcAutoState[slot].offlineMsg = line; fpcAutoState[slot].offlineFile = base; }
+          }
+          
+          let onMatch = line.match(/SNMP trap generated: Fru Online.*jnxFruSlot\s+(\d+)/i);
+          if (onMatch) {
+            const slot = onMatch[1];
+            if (fpcCliState[slot] && !fpcCliState[slot].onlineTs) { fpcCliState[slot].onlineTs = currentTs; fpcCliState[slot].onlineMsg = line; fpcCliState[slot].onlineFile = base; fpcCliState[slot] = null; }
+            if (fpcAutoState[slot] && !fpcAutoState[slot].onlineTs) { fpcAutoState[slot].onlineTs = currentTs; fpcAutoState[slot].onlineMsg = line; fpcAutoState[slot].onlineFile = base; fpcAutoState[slot] = null; }
+          }
+
+          const type = classifyLine(line);
+          if (type) { 
+            events.push(parseLine(line, base, lf.name, type)); 
+            matchedSomething = true; 
+          }
+        }
+        
+        if(matchedSomething) found++;
+        
+        rollingBuffer.push(line); 
+        if(rollingBuffer.length > 20) rollingBuffer.shift();
+      }
+      
+      let fileTypeClass = 'messages';
+      if (isInv) fileTypeClass = 'inventory'; 
+      else if (base.startsWith('chassisd')) fileTypeClass = 'chassisd';
+      
+      scanned.push({ name: base, type: fileTypeClass, events: found });
+      
+      done++; 
+      setProgress(55 + Math.round((done / logFiles.length) * 40), `Scanning…`, `${base} — ${found} log lines processed (${done}/${logFiles.length})`);
+    }
+
+    cliSequences.reverse(); 
+    autoSequences.reverse(); 
+    events.reverse(); 
+    pfeDisabled.reverse();
+    
+    setProgress(100, 'Analysis complete', `${events.length} events loaded.`);
+    
+    setTimeout(() => { 
+      showProgress(false); 
+      if (dropzone) dropzone.classList.remove('processing'); 
+      renderResults(events, inventory, cliSequences, autoSequences, pfeDisabled, scanned); 
+    }, 600);
+    
+  } catch(err) { 
+    showProgress(false); 
+    if (dropzone) dropzone.classList.remove('processing'); 
+    showError(err.message || String(err)); 
+  }
+}
+
+// --- Data Parsers ---
+function parseTar(bytes) {
+  const files = []; 
+  let offset = 0; 
+  const dec = new TextDecoder('utf-8', { fatal: false });
+  
+  while (offset + 512 <= bytes.length) {
+    const hdr = bytes.slice(offset, offset + 512); 
+    if (hdr.every(b => b === 0)) { offset += 512; continue; }
+    
+    const name    = dec.decode(hdr.slice(0, 100)).replace(/\0+$/, '').trim();
+    const prefix  = dec.decode(hdr.slice(345, 500)).replace(/\0+$/, '').trim();
+    const full    = prefix ? prefix + '/' + name : name;
+    const size    = parseInt(dec.decode(hdr.slice(124, 136)).replace(/\0+$/, ''), 8) || 0;
+    const typeflg = String.fromCharCode(hdr[156]); 
+    offset += 512;
+    
+    if ((typeflg === '0' || typeflg === '\0' || typeflg === '') && size > 0) {
+      files.push({ name: full, size, rawBytes: bytes.slice(offset, offset + size) });
+    }
+    offset += Math.ceil(size / 512) * 512;
+  } 
+  return files;
+}
+
+function isTargetFile(name) { 
+  const b = name.split('/').pop().toLowerCase(); 
+  return b.startsWith('messages') || b.startsWith('chassisd') || b.startsWith('inventory'); 
+}
+
+function classifyLine(line) { 
+  if (!line) return null; 
+  if (FRU_INSERT_RE.test(line)) return 'insert'; 
+  if (FRU_REMOVE_RE.test(line)) return 'remove'; 
+  return null; 
+}
+
+function parseLine(line, base, full, type) {
+  let fruName = ''; 
+  const fm = line.match(/jnxFruName\s+([^,)]+)/i);
+  
+  if (fm) { 
+    fruName = fm[1].trim(); 
+  } else { 
+    const chassisdMatch = line.match(/NOTICE\s*:\s*(.*?)(?:\s+online|\s+offline|\s*$)/i); 
+    if (chassisdMatch) fruName = chassisdMatch[1].replace(/Taking\s+/i, '').replace(/\s+offline/i, '').trim(); 
+  }
+  
+  let ts = '';
+  let msg = line.trim();
+  const m = line.match(SYSLOG_RE); 
+  
+  if (m) {
+    ts = m[1];
+    msg = m[4];
+  } else {
+    // Smart fallback ensures timestamp is always found even without hostname in chassisd logs
+    const backupMatch = line.match(/^(\w{3}\s+\d{1,2}\s+[\d:.]+)/);
+    if (backupMatch) ts = backupMatch[1];
+  }
+  
+  return { type, timestamp: ts, source:base, sourceFull:full, fruName:fruName, message: msg };
+}
+
+// --- UI Rendering ---
+function animateValue(obj, start, end, duration) {
+  if (!obj) return; 
+  if (start === end) { obj.textContent = end; return; }
+  
+  let startTimestamp = null;
+  const step = (timestamp) => {
+    if (!startTimestamp) startTimestamp = timestamp; 
+    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+    const easeProgress = 1 - Math.pow(1 - progress, 4); 
+    obj.textContent = Math.floor(easeProgress * (end - start) + start);
+    
+    if (progress < 1) window.requestAnimationFrame(step); 
+    else obj.textContent = end;
+  }; 
+  window.requestAnimationFrame(step);
+}
+
+function renderResults(events, inventory, cli, auto, pfe, scanned) {
+  allEvents = events; 
+  allInventoryLines = inventory; 
+  allCliSequences = cli; 
+  allAutoSequences = auto; 
+  allPfeDisabled = pfe; 
+  scannedFiles = scanned; 
+  
+  animateValue(document.getElementById('stat-total'), 0, events.length, 1200); 
+  animateValue(document.getElementById('stat-insert'), 0, events.filter(e => e.type==='insert').length, 1200); 
+  animateValue(document.getElementById('stat-remove'), 0, events.filter(e => e.type==='remove').length, 1200); 
+  animateValue(document.getElementById('stat-files'), 0, scanned.length, 1200);
+  
+  const listEl = document.getElementById('files-list'); 
+  listEl.innerHTML = '';
+  
+  scanned.forEach((f, index) => { 
+    const c = document.createElement('div'); 
+    c.className = `file-chip ${f.type}-file`; 
+    c.style.animationDelay = `${index * 0.05}s`; 
+    c.textContent = `${f.name}  ·  ${f.events} lines`; 
+    listEl.appendChild(c); 
+  });
+  
+  document.getElementById('stats-bar').style.display = 'grid'; 
+  
+  show('app-toolbar', true); 
+  document.getElementById('app-toolbar').style.display = 'flex';
+  
+  switchView('events'); 
+  applyFilter();
+}
+
+function switchView(view) {
+  activeView = view; 
+  document.getElementById('tab-events').classList.toggle('active', view === 'events'); 
+  document.getElementById('tab-inventory').classList.toggle('active', view === 'inventory'); 
+  document.getElementById('tab-fpc').classList.toggle('active', view === 'fpc');
+  
+  document.getElementById('table-wrap').style.display = view === 'events' ? 'block' : 'none'; 
+  document.getElementById('view-inventory').style.display = view === 'inventory' ? 'block' : 'none'; 
+  document.getElementById('view-fpc').style.display = view === 'fpc' ? 'block' : 'none';
+  
+  applyFilter();
+}
+
+function switchFpcView(view) {
+  activeFpcView = view; 
+  document.getElementById('btn-fpc-cli').classList.toggle('active', view === 'cli'); 
+  document.getElementById('btn-fpc-auto').classList.toggle('active', view === 'auto'); 
+  document.getElementById('btn-fpc-pfe').classList.toggle('active', view === 'pfe');
+  
+  document.getElementById('fpc-cli-section').style.display = view === 'cli' ? 'block' : 'none'; 
+  document.getElementById('fpc-auto-section').style.display = view === 'auto' ? 'block' : 'none'; 
+  document.getElementById('fpc-pfe-section').style.display = view === 'pfe' ? 'block' : 'none';
+}
+
+function applyFilter() {
+  const fruRaw = document.getElementById('fru-filter').value.trim();
+  updateFilterRegex(fruRaw);
+  
+  /* --- 1. FILTER EVENTS --- */
+  const eventTbody = document.getElementById('event-tbody'); 
+  eventTbody.innerHTML = '';
+  
+  const visEvents = allEvents.filter(e => matchesFru(e.fruName) || matchesFru(e.message));
+  document.getElementById('empty-events-msg').style.display = visEvents.length === 0 ? 'block' : 'none';
+  
+  visEvents.forEach((e, i) => { 
+    const tr = document.createElement('tr'); 
+    tr.innerHTML = `
+        <td class="num">${i+1}</td>
+        <td><span class="badge ${e.type}">${e.type==='insert'?'Insertion':'Removal'}</span></td>
+        <td class="ts">${esc(e.timestamp)}</td>
+        <td class="src" title="${esc(e.sourceFull)}">${esc(e.source)}</td>
+        <td class="fru">${esc(e.fruName)||'<span style="color:var(--faint);font-weight:400">—</span>'}</td>
+        <td class="msg">${esc(e.message)}</td>
+    `; 
+    eventTbody.appendChild(tr); 
+  });
+
+  /* --- 2. FILTER INVENTORY --- */
+  const invTbody = document.getElementById('inventory-tbody'); 
+  invTbody.innerHTML = '';
+  const visInv = allInventoryLines.filter(line => matchesFru(line.fruName) || matchesFru(line.message));
+
+  if (!fruRaw) { 
+    document.getElementById('empty-inventory-msg').style.display = 'block'; 
+    document.getElementById('empty-inventory-msg').querySelector('.empty-title').textContent = "Awaiting Search Filter"; 
+  } else {
+    document.getElementById('empty-inventory-msg').style.display = visInv.length === 0 ? 'block' : 'none'; 
+    document.getElementById('empty-inventory-msg').querySelector('.empty-title').textContent = "No inventory data found";
+    
+    visInv.forEach((line, i) => { 
+      const tr = document.createElement('tr'); 
+      tr.innerHTML = `
+          <td class="num">${i+1}</td>
+          <td class="fru">${esc(line.fruName) || '<span style="color:var(--faint)">—</span>'}</td>
+          <td class="src">${esc(line.source)}</td>
+          <td class="msg">${esc(line.message)}</td>
+      `; 
+      invTbody.appendChild(tr); 
+    });
+  }
+
+  /* --- 3. FILTER FPC TAB --- */
+  const renderSequence = (seq, index, tbody, isAuto = false) => {
+    const tr = document.createElement('tr');
+    let contextHtml = '';
+    
+    if (isAuto && seq.contextLogs && seq.contextLogs.length > 0) { 
+      contextHtml = `
+          <div style="margin-top: 12px; background: rgba(255,255,255,0.6); border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-family: var(--mono); font-size: 11px; white-space: pre-wrap; color: var(--ink2); line-height: 1.5; max-height: 250px; overflow-y: auto; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+            <div style="font-family: var(--sans); font-weight: 700; color: var(--muted); margin-bottom: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">Previous 20 Logs Context:</div>
+            ${seq.contextLogs.map(esc).join('<br>')}
+          </div>
+      `; 
+    }
+
+    tr.innerHTML = `
+      <td class="num" style="vertical-align: top; padding-top: 24px;">${index+1}</td>
+      <td class="fru" style="vertical-align: top; padding-top: 24px; font-size: 16px;">FPC ${esc(seq.slot)}</td>
+      <td>
+         <div class="seq-step">
+            <span class="badge cli">Reboot Trigger</span> 
+            <span class="ts">${esc(seq.triggerTs)}</span> &middot; <span class="src">${esc(seq.triggerFile)}</span><br>
+            <span class="msg" style="display:inline-block; margin-top:6px;">${esc(seq.triggerMsg).replace(/\n/g, '<br>')}</span>
+            ${contextHtml}
+         </div>
+         ${seq.offlineTs ? `
+         <div class="seq-step remove" style="margin-top: 16px;">
+            <span class="badge remove">Fru Offline Trap</span> 
+            <span class="ts">${esc(seq.offlineTs)}</span> &middot; <span class="src">${esc(seq.offlineFile)}</span><br>
+            <span class="msg" style="display:inline-block; margin-top:6px;">${esc(seq.offlineMsg)}</span>
+         </div>` : ''}
+         ${seq.onlineTs ? `
+         <div class="seq-step insert">
+            <span class="badge insert">Fru Online Trap</span> 
+            <span class="ts">${esc(seq.onlineTs)}</span> &middot; <span class="src">${esc(seq.onlineFile)}</span><br>
+            <span class="msg" style="display:inline-block; margin-top:6px;">${esc(seq.onlineMsg)}</span>
+         </div>` : ''}
+      </td>
+    `;
+    tbody.appendChild(tr);
+  };
+
+  // Render CLI Sub-Tab
+  const cliTbody = document.getElementById('cli-reboots-tbody'); 
+  cliTbody.innerHTML = '';
+  const visCli = allCliSequences.filter(s => matchesFru('fpc '+s.slot) || matchesFru(s.triggerMsg) || matchesFru(s.offlineMsg) || matchesFru(s.onlineMsg));
+  document.getElementById('empty-cli-msg').style.display = visCli.length === 0 ? 'block' : 'none';
+  visCli.forEach((s, i) => renderSequence(s, i, cliTbody, false));
+
+  // Render Auto Reboots Sub-Tab
+  const autoTbody = document.getElementById('auto-reboots-tbody'); 
+  autoTbody.innerHTML = '';
+  const visAuto = allAutoSequences.filter(s => {
+      if (matchesFru('fpc '+s.slot) || matchesFru(s.triggerMsg) || matchesFru(s.offlineMsg) || matchesFru(s.onlineMsg)) return true;
+      if (s.contextLogs && s.contextLogs.some(cl => matchesFru(cl))) return true;
+      return false;
+  });
+  document.getElementById('empty-auto-msg').style.display = visAuto.length === 0 ? 'block' : 'none';
+  visAuto.forEach((s, i) => renderSequence(s, i, autoTbody, true));
+  
+  // Render PFE Disabled Sub-Tab
+  const pfeTbody = document.getElementById('pfe-disabled-tbody'); 
+  pfeTbody.innerHTML = '';
+  const visPfe = allPfeDisabled.filter(e => matchesFru('fpc '+e.slot) || matchesFru(e.message));
+  document.getElementById('empty-pfe-msg').style.display = visPfe.length === 0 ? 'block' : 'none';
+  visPfe.forEach((e, i) => { 
+    const tr = document.createElement('tr'); 
+    tr.innerHTML = `<td class="num">${i+1}</td><td class="fru">FPC ${esc(e.slot)}</td><td class="ts">${esc(e.timestamp)}</td><td class="src">${esc(e.source)}</td><td class="msg">${esc(e.message)}</td>`; 
+    pfeTbody.appendChild(tr); 
+  });
+
+  /* --- 4. UPDATE RESULT COUNT UI --- */
+  document.getElementById('result-count').style.display = 'block';
+  if (activeView === 'events') { 
+    document.getElementById('result-count').textContent = `Showing ${visEvents.length} events`; 
+  } else if (activeView === 'inventory') { 
+    document.getElementById('result-count').textContent = fruRaw ? `Showing ${visInv.length} matching inventory records` : `Type a component name to search the inventory`; 
+  } else if (activeView === 'fpc') { 
+    const totalFpc = visCli.length + visAuto.length + visPfe.length; 
+    document.getElementById('result-count').textContent = `Showing ${totalFpc} FPC related context records`; 
+  }
+}
+
+function toggleFilesPanel() { 
+  filesPanelOpen = !filesPanelOpen; 
+  show('files-panel', filesPanelOpen); 
+  document.getElementById('files-toggle').textContent = filesPanelOpen ? '▲ collapse' : '▼ expand'; 
+}
+
+function exportCSV() {
+  const fruRaw = document.getElementById('fru-filter').value.trim();
+  updateFilterRegex(fruRaw); 
+  
+  if (activeView === 'events') {
+    const visEvents = allEvents.filter(e => matchesFru(e.fruName) || matchesFru(e.message));
+    const hdr = ['#','State','Timestamp','Source File','FRU Name','Message Detail'];
+    const csv = [hdr.join(','), ...visEvents.map((e,i)=>[
+      i+1, 
+      e.type==='insert'?'FRU Insertion':'FRU Removal', 
+      ce(e.timestamp),
+      ce(e.source),
+      ce(e.fruName),
+      ce(e.message)
+    ].join(','))].join('\r\n');
+    
+    downloadCSV(csv, 'fru_events_');
+    
+  } else if (activeView === 'inventory') {
+    if(!fruRaw) { 
+        alert("Please enter a FRU name filter before exporting inventory logs."); 
+        return; 
+    }
+    const visInv = allInventoryLines.filter(line => matchesFru(line.fruName) || matchesFru(line.message));
+    const hdr = ['#','FRU Name','Source File','Inventory Log Message'];
+    const csv = [hdr.join(','), ...visInv.map((line,i)=>[
+      i+1, ce(line.fruName), ce(line.source), ce(line.message)
+    ].join(','))].join('\r\n');
+    
+    downloadCSV(csv, 'inventory_search_');
+    
+  } else if (activeView === 'fpc') {
+    let csvLines = [];
+    
+    const visCli = allCliSequences.filter(s => matchesFru('fpc '+s.slot) || matchesFru(s.triggerMsg) || matchesFru(s.offlineMsg) || matchesFru(s.onlineMsg));
+    csvLines.push("--- FPC Rebooted by CLI ---");
+    csvLines.push(['#','FPC Slot','Sequence Event','Timestamp','Source File','Message Detail'].join(','));
+    visCli.forEach((s, i) => {
+        csvLines.push([i+1, `FPC ${s.slot}`, 'Reboot Trigger', ce(s.triggerTs), ce(s.triggerFile), ce(s.triggerMsg)].join(','));
+        if (s.offlineTs) csvLines.push(['', '', 'SNMP Fru Offline Trap', ce(s.offlineTs), ce(s.offlineFile), ce(s.offlineMsg)].join(','));
+        if (s.onlineTs) csvLines.push(['', '', 'SNMP Fru Online Trap', ce(s.onlineTs), ce(s.onlineFile), ce(s.onlineMsg)].join(','));
+    });
+    
+    const visAuto = allAutoSequences.filter(s => {
+        if (matchesFru('fpc '+s.slot) || matchesFru(s.triggerMsg) || matchesFru(s.offlineMsg) || matchesFru(s.onlineMsg)) return true;
+        if (s.contextLogs && s.contextLogs.some(cl => matchesFru(cl))) return true;
+        return false;
+    });
+    csvLines.push("\r\n--- FPC Auto Rebooted ---");
+    csvLines.push(['#','FPC Slot','Sequence Event','Timestamp','Source File','Message Detail','20-Log Context'].join(','));
+    visAuto.forEach((s, i) => {
+        let ctx = s.contextLogs ? ce(s.contextLogs.join('\n')) : '';
+        csvLines.push([i+1, `FPC ${s.slot}`, 'Reboot Trigger', ce(s.triggerTs), ce(s.triggerFile), ce(s.triggerMsg), ctx].join(','));
+        if (s.offlineTs) csvLines.push(['', '', 'SNMP Fru Offline Trap', ce(s.offlineTs), ce(s.offlineFile), ce(s.offlineMsg), ''].join(','));
+        if (s.onlineTs) csvLines.push(['', '', 'SNMP Fru Online Trap', ce(s.onlineTs), ce(s.onlineFile), ce(s.onlineMsg), ''].join(','));
+    });
+    
+    const visPfe = allPfeDisabled.filter(e => matchesFru('fpc '+e.slot) || matchesFru(e.message));
+    csvLines.push("\r\n--- PFE Disabled Events ---");
+    csvLines.push(['#','FPC Slot','Timestamp','Source File','Message'].join(','));
+    visPfe.forEach((e,i) => csvLines.push([i+1, `FPC ${e.slot}`, ce(e.timestamp), ce(e.source), ce(e.message)].join(',')));
+
+    downloadCSV(csvLines.join('\r\n'), 'fpc_events_');
+  }
+}
+
+function downloadCSV(csvString, prefix) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csvString],{type:'text/csv'}));
+  a.download = prefix + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+}
+
+function resetUI() {
+  allEvents=[]; 
+  allInventoryLines=[]; 
+  allCliSequences=[]; 
+  allAutoSequences=[]; 
+  allPfeDisabled=[]; 
+  scannedFiles=[];
+  
+  document.getElementById('stats-bar').style.display = 'none';
+  ['app-toolbar','table-wrap','view-inventory','view-fpc','error-box','files-panel'].forEach(id => show(id, false));
+  
+  document.getElementById('event-tbody').innerHTML='';
+  document.getElementById('inventory-tbody').innerHTML='';
+  document.getElementById('cli-reboots-tbody').innerHTML='';
+  document.getElementById('auto-reboots-tbody').innerHTML='';
+  document.getElementById('pfe-disabled-tbody').innerHTML='';
+  document.getElementById('fru-filter').value='';
+  document.getElementById('result-count').textContent='';
+  document.getElementById('progress-fill').style.width='0%';
+  document.getElementById('progress-pct').textContent='0%';
+  
+  ['stat-total', 'stat-insert', 'stat-remove', 'stat-files'].forEach(id => {
+     if(document.getElementById(id)) document.getElementById(id).textContent = '0';
+  });
+  
+  switchFpcView('cli');
+  filesPanelOpen=false;
+}
+
+function showProgress(v) { 
+  document.getElementById('progress-area').style.display = v ? 'block' : 'none'; 
+}
+function setProgress(pct, label, detail='') {
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('progress-label').textContent = label;
+  document.getElementById('progress-detail').textContent = detail;
+}
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = '⚠  ' + msg; 
+  el.style.display = 'block';
+}
+function show(id, vis) {
+  const el = document.getElementById(id); 
+  if(!el) return;
+  el.style.display = vis ? (id === 'app-toolbar' ? 'flex' : 'block') : 'none';
+}
+function esc(s) {
+  if(!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function ce(s) {
+  if(!s) return '';
+  s = s.replace(/"/g,'""');
+  if(s.includes(',') || s.includes('"') || s.includes('\n')) s = '"' + s + '"';
+  return s;
+}
+function formatSize(b) {
+  if(b < 1024) return b + ' B';
+  if(b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+</script>
+</body>
+</html>

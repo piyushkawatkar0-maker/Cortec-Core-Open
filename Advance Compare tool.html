@@ -1,0 +1,2167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Config Diff & Merge Matrix</title>
+  <meta name="description" content="Standalone side-by-side config comparison and diff editor with real-time discrepancy detection, line metrics, and one-click automated merging." />
+  <meta property="og:title" content="Config Diff & Merge Matrix" />
+  <meta property="og:description" content="Standalone side-by-side config comparison and diff editor with real-time discrepancy detection, line metrics, and one-click automated merging." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-solid: #ffffff;
+      --surface-hover: #f1f5f9;
+      --border: #cbd5e1;
+      --border-subtle: #e2e8f0;
+      --ink: #0f172a;
+      --ink-muted: #64748b;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-glow: rgba(99, 102, 241, 0.18);
+      --primary-lt: #e0e7ff;
+      --green: #10b981;
+      --green-bg: #d1fae5;
+      --green-border: #a7f3d0;
+      --red: #ef4444;
+      --red-bg: #fee2e2;
+      --red-border: #fecaca;
+      --amber: #f59e0b;
+      --amber-bg: #fef3c7;
+      --amber-border: #fde68a;
+      --cyan: #0284c7;
+      --cyan-bg: #e0f2fe;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+      --shadow-glow: 0 0 25px -5px rgba(99, 102, 241, 0.25);
+      --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    body.dark-theme {
+      --bg: #030712;
+      --surface: rgba(17, 24, 39, 0.9);
+      --surface-solid: #111827;
+      --surface-hover: #1f2937;
+      --border: #374151;
+      --border-subtle: #1f2937;
+      --ink: #f9fafb;
+      --ink-muted: #9ca3af;
+      --primary: #818cf8;
+      --primary-hover: #a5b4fc;
+      --primary-glow: rgba(129, 140, 248, 0.22);
+      --primary-lt: rgba(99, 102, 241, 0.18);
+      --green-bg: rgba(16, 185, 129, 0.16);
+      --green-border: rgba(16, 185, 129, 0.3);
+      --red-bg: rgba(239, 68, 68, 0.16);
+      --red-border: rgba(239, 68, 68, 0.3);
+      --amber-bg: rgba(245, 158, 11, 0.16);
+      --amber-border: rgba(245, 158, 11, 0.3);
+      --cyan-bg: rgba(2, 132, 199, 0.16);
+      --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 12px -1px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 12px 30px -5px rgba(0, 0, 0, 0.7);
+      --shadow-glow: 0 0 25px -3px rgba(129, 140, 248, 0.3);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg); color: var(--ink); font-family: var(--font-sans);
+      min-height: 100vh; overflow-x: hidden; transition: background-color 0.3s ease, color 0.3s ease;
+      line-height: 1.5;
+    }
+
+    /* Ambient Mesh Background */
+    .bg-mesh {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background: radial-gradient(circle at 10% 20%, var(--primary-glow), transparent 40%),
+                  radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.08), transparent 35%),
+                  radial-gradient(circle at 50% 50%, rgba(2, 132, 199, 0.06), transparent 45%);
+      background-size: 200% 200%; animation: meshFloat 22s ease-in-out infinite alternate;
+    }
+
+    @keyframes meshFloat { 0% { background-position: 0% 0%; } 100% { background-position: 100% 100%; } }
+
+    /* ── Premium Cinematic Transition ── */
+    #page-transition {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      z-index: 999999; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .pt-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateY(100%); will-change: transform; }
+    .pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+    .pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+    .pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+
+    .pt-logo {
+       position: relative; z-index: 10; display: flex; align-items: center; gap: 16px;
+       font-family: var(--font-sans); font-size: 48px; font-weight: 800; color: #fff;
+       letter-spacing: 0.15em; text-transform: uppercase;
+       opacity: 0; transform: scale(0.9); transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .pt-logo em { color: transparent; font-style: normal; background: linear-gradient(135deg, #e9d5ff, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(168, 85, 247, 0.4); }
+
+    #page-transition.is-loading { pointer-events: all; }
+    #page-transition.is-loading .pt-panel { transform: translateY(0); transition: none; }
+    #page-transition.is-loading .pt-logo { opacity: 1; transform: scale(1); transition: none; }
+
+    #page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+    #page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+    #page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+    #page-transition.is-loaded .pt-logo { opacity: 0; transform: scale(1.1); transition: opacity 0.3s ease, transform 0.4s ease; }
+
+    #page-transition.is-leaving { pointer-events: all; }
+    #page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+    #page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+    #page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+    #page-transition.is-leaving .pt-logo { opacity: 1; transform: scale(1); transition: opacity 0.3s ease 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s; }
+
+    /* ── Inline Cortex Back Button ── */
+    .cortex-back-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--surface-solid); padding: 8px 16px; border-radius: 100px;
+      border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+      color: var(--ink); text-decoration: none; font-family: var(--font-sans); font-weight: 700; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0;
+    }
+    body.dark-theme .cortex-back-btn { background: rgba(30,41,59,0.9); border-color: var(--border); color: #fff; }
+    .cortex-back-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); color: var(--primary); border-color: var(--primary); }
+
+    .font-mono { font-family: var(--font-mono); }
+    .font-sans { font-family: var(--font-sans); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+    /* UI Layout Components */
+    .app-container { max-width: 1720px; margin: 0 auto; padding: 16px 24px 60px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* --- INFO TOOLTIP BADGE (i) --- */
+    .info-tip {
+      display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%;
+      background: var(--border); color: var(--ink-muted); font-family: var(--font-sans); font-size: 10px; font-weight: 700;
+      font-style: normal; cursor: help; position: relative; margin-left: 5px; flex-shrink: 0; line-height: 1; vertical-align: middle; transition: background 0.15s, color 0.15s;
+    }
+    .info-tip:hover { background: var(--primary); color: #ffffff; }
+    .info-tip::after {
+      content: attr(data-tip); position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%) translateY(4px);
+      background: #0f172a; color: #f8fafc; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 500; font-family: var(--font-sans);
+      line-height: 1.4; white-space: normal; width: max-content; max-width: 260px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); border: 1px solid #334155;
+      opacity: 0; visibility: hidden; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 9999; pointer-events: none; text-align: left;
+    }
+    .info-tip::before {
+      content: ''; position: absolute; bottom: 115%; left: 50%; transform: translateX(-50%);
+      border: 5px solid transparent; border-top-color: #0f172a; opacity: 0; visibility: hidden; transition: opacity 0.18s ease; z-index: 9999; pointer-events: none;
+    }
+    .info-tip:hover::after, .info-tip:hover::before { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+    .info-tip-left::after { left: auto; right: 0; transform: translateY(4px); }
+    .info-tip-left:hover::after { transform: translateY(0); }
+    .info-tip-left::before { left: auto; right: 6px; transform: none; }
+
+    /* Header styling */
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 12px 20px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface);
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-md);
+    }
+    .brand-section { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--primary), #8b5cf6); display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: var(--shadow-glow); }
+    .brand-title { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    .brand-subtitle { font-size: 0.75rem; color: var(--ink-muted); font-weight: 500; }
+    .badge-pill { font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; display: inline-flex; align-items: center; }
+    .badge-primary { background: var(--primary-lt); color: var(--primary); border: 1px solid var(--primary); }
+    .badge-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .badge-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+
+    /* Button Controls */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--surface-solid); color: var(--ink); transition: all 0.15s ease; white-space: nowrap; user-select: none; }
+    .btn:hover { background: var(--surface-hover); border-color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #ffffff; border-color: var(--primary); box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); transform: translateY(-1px); }
+    .btn-outline-primary { border-color: var(--primary); color: var(--primary); background: var(--primary-lt); }
+    .btn-sm { padding: 4px 8px; font-size: 0.74rem; border-radius: 6px; }
+    .btn-icon { padding: 7px; border-radius: 8px; }
+
+    /* Stats Ribbon */
+    .stats-ribbon { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .stat-card { padding: 12px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; cursor: pointer; transition: all 0.2s; }
+    .stat-card.active { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-glow); }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .stat-label { font-size: 0.72rem; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; }
+    .stat-value-row { display: flex; align-items: baseline; gap: 8px; }
+    .stat-number { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.03em; }
+    .stat-sub { font-size: 0.76rem; color: var(--ink-muted); }
+    .progress-bar-container { width: 100%; height: 6px; background: var(--border-subtle); border-radius: 9999px; overflow: hidden; margin-top: 4px; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--green)); border-radius: 9999px; transition: width 0.4s ease; }
+
+    /* Split Editor Section */
+    .editor-section { display: flex; flex-direction: column; gap: 12px; }
+    .editor-mode-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+    .tab-group { display: flex; gap: 4px; }
+    .tab-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--ink-muted); transition: all 0.15s; }
+    .tab-btn.active { background: var(--surface-solid); color: var(--ink); border-color: var(--border); box-shadow: var(--shadow-sm); }
+    .dual-pane-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .dual-pane-grid { grid-template-columns: 1fr; } }
+    .pane-card { display: flex; flex-direction: column; border-radius: 12px; background: var(--surface-solid); border: 1px solid var(--border); overflow: hidden; box-shadow: var(--shadow-sm); }
+
+    /* Onboarding */
+    .onboarding-container { max-width: 1100px; margin: 24px auto; display: flex; flex-direction: column; gap: 16px; animation: fadeIn 0.25s ease-out; }
+    .onboarding-card { background: var(--surface-solid); border: 1px solid var(--border); border-radius: 14px; padding: 24px 28px; box-shadow: var(--shadow-md); }
+    .onboarding-tab-bar { display: flex; gap: 12px; border-bottom: 2px solid var(--border-subtle); padding-bottom: 14px; margin-bottom: 22px; }
+    .onboarding-tab { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 8px; font-size: 0.92rem; font-weight: 700; cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--ink-muted); transition: all 0.15s ease; }
+    .onboarding-tab:hover { background: var(--surface-hover); color: var(--ink); }
+    .onboarding-tab.active { background: var(--primary-lt); color: var(--primary); border-color: var(--primary); }
+    .upload-dual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 768px) { .upload-dual-grid { grid-template-columns: 1fr; } }
+    .upload-drop-zone { border: 2px dashed var(--border); border-radius: 12px; padding: 28px 20px; text-align: center; background: var(--surface-hover); cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .upload-drop-zone:hover, .upload-drop-zone.dragover { border-color: var(--primary); background: rgba(99, 102, 241, 0.05); }
+    .upload-drop-zone.uploaded { border-color: var(--green); background: rgba(16, 185, 129, 0.05); }
+    .upload-icon-circle { width: 48px; height: 48px; border-radius: 50%; background: var(--surface-solid); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; color: var(--primary); box-shadow: var(--shadow-sm); }
+    .upload-drop-zone.uploaded .upload-icon-circle { color: var(--green); border-color: var(--green); }
+    .upload-file-status { font-size: 0.82rem; color: var(--ink-muted); word-break: break-all; max-width: 90%; }
+    .upload-file-status.has-file { color: var(--green); font-weight: 600; font-family: var(--font-mono); }
+
+    .pane-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-hover); border-bottom: 1px solid var(--border); }
+    .pane-title-group { display: flex; align-items: center; }
+    .pane-title-input { font-family: var(--font-sans); font-size: 0.9rem; font-weight: 700; background: transparent; border: none; color: var(--ink); outline: none; padding: 2px 4px; border-radius: 4px; width: 220px; }
+    .pane-title-input:focus { background: var(--surface-solid); box-shadow: 0 0 0 1px var(--primary); }
+    .pane-tools { display: flex; align-items: center; gap: 6px; }
+    .pane-editor-container { position: relative; height: 380px; display: flex; }
+    .editor-textarea { width: 100%; height: 100%; padding: 14px; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.6; border: none; outline: none; resize: none; background: transparent; color: var(--ink); white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2; }
+
+    /* Side-by-side Visual Diff View */
+    .diff-view-container { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); height: 420px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--border); }
+    .diff-pane-content { background: var(--surface-solid); overflow-y: auto; height: 100%; user-select: text; }
+    .diff-line-row { display: flex; align-items: stretch; font-family: var(--font-mono); font-size: 0.78rem; line-height: 22px; min-height: 22px; border-bottom: 1px solid var(--border-subtle); white-space: pre; }
+    .diff-line-row:hover { background: rgba(99, 102, 241, 0.05); }
+    .diff-num { width: 42px; min-width: 42px; text-align: right; padding-right: 8px; color: var(--ink-muted); user-select: none; background: var(--surface-hover); border-right: 1px solid var(--border-subtle); }
+    .diff-gutter-action { width: 28px; min-width: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; font-weight: bold; color: var(--primary); opacity: 0; transition: opacity 0.15s; }
+    .diff-line-row:hover .diff-gutter-action { opacity: 1; }
+    .diff-text { padding: 0 10px; flex: 1; overflow-x: auto; }
+    .diff-line-added { background: var(--green-bg); color: var(--ink); }
+    .diff-line-removed { background: var(--red-bg); color: var(--ink); }
+    .diff-line-changed { background: var(--amber-bg); color: var(--ink); }
+    .diff-line-empty { background: var(--surface-hover); opacity: 0.6; }
+
+    /* Discrepancy Matrix / Inspector */
+    .inspector-card { padding: 16px 20px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow-sm); }
+    .inspector-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .search-input-box { display: flex; align-items: center; gap: 8px; background: var(--surface-solid); border: 1px solid var(--border); padding: 6px 12px; border-radius: 8px; width: 280px; }
+    .search-input { border: none; outline: none; background: transparent; font-family: var(--font-sans); font-size: 0.82rem; color: var(--ink); width: 100%; }
+    .inspector-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .filter-pills { display: flex; gap: 4px; }
+    .filter-pill { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 20px; font-size: 0.76rem; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--surface-solid); color: var(--ink-muted); transition: all 0.15s; }
+    .filter-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .filter-pill-conflict.active { background: var(--amber) !important; border-color: var(--amber) !important; color: #fff !important; }
+    .filter-pill-w1.active { background: var(--red) !important; border-color: var(--red) !important; color: #fff !important; }
+    .filter-pill-w2.active { background: var(--green) !important; border-color: var(--green) !important; color: #fff !important; }
+    .filter-pill-sync.active { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; }
+    .pill-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 6px; font-size: 0.68rem; font-weight: 700; border-radius: 10px; background: rgba(0, 0, 0, 0.08); margin-left: 5px; font-family: var(--font-mono); }
+    .filter-pill.active .pill-count { background: rgba(255, 255, 255, 0.28); color: #fff; }
+
+    /* Color Legend Bar */
+    .color-legend-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 8px 14px; background: var(--surface-hover); border-radius: 8px; border: 1px solid var(--border-subtle); font-size: 0.76rem; color: var(--ink-muted); margin-bottom: 10px; }
+    .color-legend-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+    .color-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .color-dot-amber { background: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25); }
+    .color-dot-red { background: #ef4444; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25); }
+    .color-dot-green { background: #10b981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25); }
+    .color-dot-gray { background: #94a3b8; box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.25); }
+    .simplified-matrix-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--surface-hover); border-radius: 8px; border: 1px solid var(--border-subtle); }
+    .line-badge { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: var(--surface-hover); border: 1px solid var(--border-subtle); color: var(--ink-muted); margin-left: 6px; white-space: nowrap; }
+    .btn-transfer { padding: 3px 8px; font-size: 0.74rem; font-weight: 600; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .normalization-toggles { display: flex; align-items: center; gap: 14px; font-size: 0.76rem; color: var(--ink-muted); }
+    .toggle-label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+
+    /* Table Matrix */
+    .table-container { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-solid); }
+    table.matrix-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8rem; }
+    table.matrix-table th { padding: 10px 14px; background: var(--surface-hover); border-bottom: 1px solid var(--border); font-weight: 700; color: var(--ink-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    table.matrix-table td { padding: 10px 14px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+    table.matrix-table tr:hover td { background: var(--surface-hover); }
+    .key-badge { font-family: var(--font-mono); font-weight: 600; color: var(--primary); background: var(--primary-lt); padding: 3px 7px; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px; }
+    .diff-val-box { font-family: var(--font-mono); font-size: 0.78rem; padding: 6px 10px; border-radius: 6px; max-width: 320px; word-break: break-all; background: var(--surface-hover); border: 1px solid var(--border-subtle); }
+
+    /* Modal System */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; animation: fadeIn 0.2s ease-out; }
+    .modal-overlay.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+    .modal-box { background: var(--surface-solid); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 860px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-lg); }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface-hover); }
+    .modal-title { font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .modal-body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface-hover); }
+
+    /* Terminal in Scanner Modal */
+    .cyber-terminal { background: #090d16; color: #38bdf8; font-family: var(--font-mono); font-size: 0.8rem; padding: 16px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.3); height: 200px; overflow-y: auto; line-height: 1.6; box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.8); }
+    .cyber-term-line { display: flex; align-items: flex-start; gap: 8px; }
+    .cyber-term-time { color: #64748b; }
+
+    /* Toast Notification */
+    .toast { position: fixed; bottom: 24px; right: 24px; background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-lg); z-index: 2000; opacity: 0; transform: translateY(16px); transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <!-- SVG Definitions for Transition Logo -->
+  <svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="rib1" x1="0%" y1="100%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+      <linearGradient id="rib2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+      <linearGradient id="rib3" x1="100%" y1="100%" x2="0%" y2="0%"> <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+      <linearGradient id="c-core" x1="0%" y1="0%" x2="0%" y2="100%"> <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    </defs>
+  </svg>
+
+  <!-- Full-Page Cinematic Shutter Transition -->
+  <div id="page-transition" class="is-loading">
+    <div class="pt-panel pt-panel-3"></div>
+    <div class="pt-panel pt-panel-2"></div>
+    <div class="pt-panel pt-panel-1"></div>
+    <div class="pt-logo">
+        <svg viewBox="0 0 100 100" style="width: 56px; height: 56px; overflow: visible; filter: drop-shadow(0 0 10px rgba(56,189,248,0.5));">
+          <path d="M 11,27.5 L 50,5 L 89,27.5 L 76,35 L 50,20 L 24,35 Z" fill="url(#rib2)"/>
+          <path d="M 89,27.5 L 89,72.5 L 50,95 L 50,80 L 76,65 L 76,35 Z" fill="url(#rib3)"/>
+          <path d="M 50,95 L 11,72.5 L 11,27.5 L 24,35 L 24,65 L 50,80 Z" fill="url(#rib1)"/>
+          <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="#020617" />
+          <path d="M 68,38 L 50,27 L 32,38 L 32,62 L 50,73 L 68,62" fill="none" stroke="url(#c-core)" stroke-width="10" stroke-linejoin="miter" stroke-linecap="square" filter="drop-shadow(0 0 5px rgba(56,189,248,0.8))"/>
+        </svg>
+        Cortex <em>Core</em>
+    </div>
+  </div>
+
+  <!-- Ambient Liquid Mesh Background -->
+  <div class="bg-mesh"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header>
+      <div class="brand-section">
+        <a href="#" onclick="goBackToCore(event)" class="cortex-back-btn" title="Return to Cortex Core">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+        </a>
+        <div style="width:1px; height:24px; background:var(--border); margin: 0 4px;"></div>
+        
+        <div class="brand-logo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>
+            <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>
+            <path d="M7 21h10"/>
+            <path d="M12 3v18"/>
+            <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            Config Diff &amp; Merge Matrix
+            <span class="badge-pill badge-primary">v2.5</span>
+          </div>
+          <div class="brand-subtitle">Side-by-side key discrepancy detector &amp; automated 1-click merge engine</div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+        <!-- Main Menu Features (Only visible when 2 files/configs are provided) -->
+        <div id="mainMenuFeatures" style="display: none; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button id="btnBackToInput" class="btn" title="Change files or return to initial input screen">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg> Change Files
+            <span class="info-tip" data-tip="Return to the initial screen to upload different files or paste new text.">i</span>
+          </button>
+
+          <div style="display: inline-flex; align-items: center;">
+            <select id="formatSelect" class="btn">
+              <option value="auto">Format: Auto-Detect</option>
+              <option value="env">Format: .env / INI</option>
+              <option value="json">Format: JSON</option>
+              <option value="yaml">Format: YAML</option>
+              <option value="stanza">Format: Network / Stanza</option>
+            </select>
+            <span class="info-tip" data-tip="Select the file syntax parser (.env, JSON, YAML, or Juniper stanzas). Default is Auto-Detect.">i</span>
+          </div>
+
+          <button id="btnSwap" class="btn" title="Swap Left and Right window contents">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg> Swap
+            <span class="info-tip" data-tip="Swaps all text, filenames, and values between Window 1 and Window 2 in one click.">i</span>
+          </button>
+
+          <button id="btnCyberScan" class="btn" title="Run diagnostic security and credential scan">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg> Secret &amp; Drift Scan
+            <span class="info-tip" data-tip="Scans both configs for exposed plaintext credentials (passwords, JWT secrets, API tokens) and environmental drift with 1-click secret redaction.">i</span>
+          </button>
+
+          <button id="btnOpenMerge" class="btn btn-outline-primary" title="Open consolidated automated merge tool">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg> Merge Engine
+            <span class="info-tip" data-tip="Generates a consolidated unified configuration file with choice of conflict resolution strategy (Favor Left, Favor Right, or Full Union).">i</span>
+          </button>
+        </div>
+
+        <button id="btnThemeToggle" class="btn btn-icon" title="Toggle Dark / Light theme">
+          <svg id="themeIconSun" style="display:none;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <span class="info-tip info-tip-left" data-tip="Toggle between clean daylight theme and high-contrast dark twilight theme.">i</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Initial State: Only 2 Options presented when opened -->
+    <div id="onboardingContainer" class="onboarding-container">
+      <div class="onboarding-card">
+        <div style="margin-bottom: 20px;">
+          <h1 style="font-size: 1.35rem; font-weight: 700; color: var(--ink); margin-bottom: 6px;">
+            Compare Configurations &amp; Code
+          </h1>
+          <p style="font-size: 0.88rem; color: var(--ink-muted); margin: 0;">
+            Select one of the 2 options below to provide your configurations. Once provided, the full main menu and visual diff workspace will open automatically.
+          </p>
+        </div>
+
+        <!-- Mode Selector: Option 1 vs Option 2 -->
+        <div class="onboarding-tab-bar">
+          <button id="btnTabOptUpload" class="onboarding-tab active" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Option 1: Upload Files (File 1 &amp; File 2)
+            <span class="info-tip" data-tip="Upload File 1 and File 2 from your computer or drag & drop them.">i</span>
+          </button>
+          <button id="btnTabOptPaste" class="onboarding-tab" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+            Option 2: 2 Blank Windows (Direct Paste)
+            <span class="info-tip" data-tip="Paste or type code directly into two side-by-side blank windows.">i</span>
+          </button>
+        </div>
+
+        <!-- Option 1: a) Upload File 1, b) Upload File 2 -->
+        <div id="viewOptUpload" class="onboarding-view">
+          <div class="upload-dual-grid">
+            <!-- a) Upload File 1 -->
+            <div class="upload-drop-zone" id="dropZone1">
+              <input type="file" id="onboardFileInput1" style="display:none;" />
+              <div class="upload-icon-circle">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+              </div>
+              <div style="font-weight: 700; font-size: 1.05rem; color: var(--ink);">
+                a) Upload File 1
+                <span class="info-tip" data-tip="Select or drop your first configuration file (e.g., base .env, JSON, YAML).">i</span>
+              </div>
+              <div id="statusFile1" class="upload-file-status">Click to browse or drop file here</div>
+              <button class="btn btn-sm btn-primary" type="button" id="btnBrowseFile1">Select File 1</button>
+            </div>
+
+            <!-- b) Upload File 2 -->
+            <div class="upload-drop-zone" id="dropZone2">
+              <input type="file" id="onboardFileInput2" style="display:none;" />
+              <div class="upload-icon-circle">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+              </div>
+              <div style="font-weight: 700; font-size: 1.05rem; color: var(--ink);">
+                b) Upload File 2
+                <span class="info-tip" data-tip="Select or drop your second configuration file (e.g., target .env, JSON, YAML).">i</span>
+              </div>
+              <div id="statusFile2" class="upload-file-status">Click to browse or drop file here</div>
+              <button class="btn btn-sm btn-primary" type="button" id="btnBrowseFile2">Select File 2</button>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border-subtle);">
+            <div>
+              <label class="btn btn-sm" style="cursor: pointer;" title="Select 2 files simultaneously">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Select Both Files at Once
+                <span class="info-tip" data-tip="Select 2 files in your system picker; File 1 and File 2 will be populated automatically.">i</span>
+                <input type="file" id="onboardFileInputBoth" multiple style="display:none;" />
+              </label>
+            </div>
+            <button id="btnCompareUploads" class="btn btn-primary" disabled>
+              Compare 2 Files &amp; Open Menu &rarr;
+              <span class="info-tip info-tip-left" data-tip="Click once both files are uploaded to open the visual diff output and main menu.">i</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Option 2: 2 Blank Windows to Copy and Paste Code Directly -->
+        <div id="viewOptPaste" class="onboarding-view" style="display: none;">
+          <div class="dual-pane-grid">
+            <div class="pane-card">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <span style="font-weight: 700; font-size: 0.9rem;">Window 1 (Config A)</span>
+                  <span class="info-tip" data-tip="Directly paste or type your first configuration text here.">i</span>
+                </div>
+                <span id="onboardCountLeft" class="stat-sub font-mono">0 lines</span>
+              </div>
+              <div class="pane-editor-container" style="height: 300px;">
+                <textarea id="onboardPasteLeft" class="editor-textarea" spellcheck="false" placeholder="Window 1: Paste or type config here (e.g. .env, JSON, YAML)..."></textarea>
+              </div>
+            </div>
+
+            <div class="pane-card">
+              <div class="pane-header">
+                <div class="pane-title-group">
+                  <span style="font-weight: 700; font-size: 0.9rem;">Window 2 (Config B)</span>
+                  <span class="info-tip" data-tip="Directly paste or type your second configuration text here.">i</span>
+                </div>
+                <span id="onboardCountRight" class="stat-sub font-mono">0 lines</span>
+              </div>
+              <div class="pane-editor-container" style="height: 300px;">
+                <textarea id="onboardPasteRight" class="editor-textarea" spellcheck="false" placeholder="Window 2: Paste or type config here (e.g. .env, JSON, YAML)..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; margin-top: 18px;">
+            <button id="btnComparePasted" class="btn btn-primary">
+              Compare Pasted Code &amp; Open Menu &rarr;
+              <span class="info-tip info-tip-left" data-tip="Analyzes the pasted configurations, opens the visual diff view, and unlocks all menu features.">i</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Output Workspace (Opens when 2 files/configs are provided) -->
+    <div id="workspaceContainer" style="display: none; flex-direction: column; gap: 16px;">
+
+    <!-- Stats Ribbon -->
+    <div class="stats-ribbon">
+      <div class="stat-card" data-filter="all">
+        <div class="stat-label">
+          <span>Overall Alignment <span class="info-tip" data-tip="Percentage of total tracked keys that share identical values across both windows.">i</span></span>
+          <span id="statSyncPercent" class="badge-pill badge-primary">100%</span>
+        </div>
+        <div class="stat-value-row">
+          <span id="statTotalKeys" class="stat-number">0</span>
+          <span class="stat-sub">total tracked keys</span>
+        </div>
+        <div class="progress-bar-container"><div id="statProgressBar" class="progress-bar-fill" style="width: 100%;"></div></div>
+      </div>
+
+      <div class="stat-card" data-filter="conflict">
+        <div class="stat-label">
+          <span>Value Conflicts <span class="info-tip" data-tip="Keys found in both windows that have different or mismatched values. Click to filter.">i</span></span>
+          <span class="badge-pill badge-amber">Mismatched</span>
+        </div>
+        <div class="stat-value-row">
+          <span id="statConflicts" class="stat-number" style="color: var(--amber);">0</span>
+          <span class="stat-sub">keys have differing values</span>
+        </div>
+      </div>
+
+      <div class="stat-card" data-filter="missing-right">
+        <div class="stat-label">
+          <span>Only in Window 1 <span class="info-tip" data-tip="Configuration keys present in Window 1 but completely missing in Window 2. Click to filter.">i</span></span>
+          <span class="badge-pill badge-red">Missing in W2</span>
+        </div>
+        <div class="stat-value-row">
+          <span id="statMissingRight" class="stat-number" style="color: var(--red);">0</span>
+          <span class="stat-sub">keys absent on right</span>
+        </div>
+      </div>
+
+      <div class="stat-card" data-filter="missing-left">
+        <div class="stat-label">
+          <span>Only in Window 2 <span class="info-tip" data-tip="Configuration keys present in Window 2 but completely missing in Window 1. Click to filter.">i</span></span>
+          <span class="badge-pill badge-green">Missing in W1</span>
+        </div>
+        <div class="stat-value-row">
+          <span id="statMissingLeft" class="stat-number" style="color: var(--green);">0</span>
+          <span class="stat-sub">keys absent on left</span>
+        </div>
+      </div>
+
+      <div class="stat-card" data-filter="in-sync">
+        <div class="stat-label">
+          <span>In Sync <span class="info-tip" data-tip="Configuration keys with identical matching values in both windows. Click to filter.">i</span></span>
+          <span class="badge-pill badge-green">Matched</span>
+        </div>
+        <div class="stat-value-row">
+          <span id="statInSync" class="stat-number">0</span>
+          <span class="stat-sub">identical key-values</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dual Editor Section -->
+    <div class="editor-section">
+      <div class="editor-mode-nav">
+        <div class="tab-group">
+          <button id="tabModeDiff" class="tab-btn active">
+            Visual Diff &amp; Line Gutter Merge
+            <span class="info-tip" data-tip="Side-by-side visual line comparison showing additions, deletions, and 1-click line transfer buttons.">i</span>
+          </button>
+          <button id="tabModeRaw" class="tab-btn">
+            Raw Text Editor
+            <span class="info-tip" data-tip="Standard side-by-side editing textareas where you can type, paste, and edit configs freely.">i</span>
+          </button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <label class="toggle-label" style="font-size: 0.8rem; color: var(--ink-muted);">
+            <input type="checkbox" id="chkSyncScroll" checked />
+            <span>Synchronize Scrolling</span>
+            <span class="info-tip" data-tip="When checked, scrolling either window automatically keeps the opposite window synchronized at the same line position.">i</span>
+          </label>
+          <span id="labelDetectedFormat" class="badge-pill badge-primary">
+            Detected: .ENV / INI
+            <span class="info-tip info-tip-left" data-tip="Automatically detects grammar based on input (.env/INI, JSON, YAML, or Juniper stanzas).">i</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Color Info / Legend Bar for Visual Diff -->
+      <div class="color-legend-bar">
+        <span style="font-weight: 700; color: var(--ink);">Color Guide:</span>
+        <span class="color-legend-item"><span class="color-dot color-dot-amber"></span> <strong>Amber:</strong> Conflict / Changed (different values)</span>
+        <span class="color-legend-item"><span class="color-dot color-dot-red"></span> <strong>Red:</strong> Only in Window 1 (missing from Window 2)</span>
+        <span class="color-legend-item"><span class="color-dot color-dot-green"></span> <strong>Green:</strong> Only in Window 2 (missing from Window 1)</span>
+        <span class="color-legend-item"><span class="color-dot color-dot-gray"></span> <strong>Gray / Clean:</strong> In Sync (matched)</span>
+      </div>
+
+      <!-- Visual Side-by-Side Diff View (1st window / view shown by default) -->
+      <div id="visualDiffContainer" class="diff-view-container" style="display: grid;">
+        <div id="diffPaneLeft" class="diff-pane-content"></div>
+        <div id="diffPaneRight" class="diff-pane-content"></div>
+      </div>
+
+      <!-- Raw Text View (Toggleable via tab) -->
+      <div id="rawEditorContainer" class="dual-pane-grid" style="display: none;">
+        <!-- Pane Left -->
+        <div class="pane-card">
+          <div class="pane-header">
+            <div class="pane-title-group">
+              <input id="titleLeft" class="pane-title-input" value="Window 1 (Config A)" title="Click to rename" />
+              <span class="info-tip" data-tip="Click to rename this window label (e.g. Production, Switch-01, dev.env).">i</span>
+            </div>
+            <div class="pane-tools">
+              <span id="countLinesLeft" class="stat-sub font-mono">0 lines</span>
+              <label class="btn btn-sm" title="Upload local config file">
+                Upload
+                <span class="info-tip" data-tip="Upload a single configuration file (.env, .json, .yaml, .txt, etc.) directly into Window 1.">i</span>
+                <input type="file" id="fileInputLeft" style="display:none;" />
+              </label>
+              <button id="btnCopyLeft" class="btn btn-sm" title="Copy content">Copy <span class="info-tip" data-tip="Copy all text inside Window 1 to clipboard.">i</span></button>
+              <button id="btnClearLeft" class="btn btn-sm" title="Clear pane">Clear <span class="info-tip" data-tip="Erase all text in Window 1 to make it blank.">i</span></button>
+            </div>
+          </div>
+          <div class="pane-editor-container">
+            <textarea id="textareaLeft" class="editor-textarea" spellcheck="false" placeholder="Window 1 is blank. Paste config here, type directly, or click 'Upload' above..."></textarea>
+          </div>
+        </div>
+
+        <!-- Pane Right -->
+        <div class="pane-card">
+          <div class="pane-header">
+            <div class="pane-title-group">
+              <input id="titleRight" class="pane-title-input" value="Window 2 (Config B)" title="Click to rename" />
+              <span class="info-tip" data-tip="Click to rename this window label (e.g. Staging, Switch-02, prod.env).">i</span>
+            </div>
+            <div class="pane-tools">
+              <span id="countLinesRight" class="stat-sub font-mono">0 lines</span>
+              <label class="btn btn-sm" title="Upload local config file">
+                Upload
+                <span class="info-tip" data-tip="Upload a single configuration file (.env, .json, .yaml, .txt, etc.) directly into Window 2.">i</span>
+                <input type="file" id="fileInputRight" style="display:none;" />
+              </label>
+              <button id="btnCopyRight" class="btn btn-sm" title="Copy content">Copy <span class="info-tip" data-tip="Copy all text inside Window 2 to clipboard.">i</span></button>
+              <button id="btnClearRight" class="btn btn-sm" title="Clear pane">Clear <span class="info-tip" data-tip="Erase all text in Window 2 to make it blank.">i</span></button>
+            </div>
+          </div>
+          <div class="pane-editor-container">
+            <textarea id="textareaRight" class="editor-textarea" spellcheck="false" placeholder="Window 2 is blank. Paste config here, type directly, or click 'Upload' above..."></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Discrepancy Inspector & 1-Click Key Merge Matrix -->
+    <div class="inspector-card">
+      <div class="inspector-header">
+        <div>
+          <h2 style="font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+            Key-Value Discrepancy Matrix
+            <span id="badgeFilteredCount" class="badge-pill badge-primary">0 items</span>
+            <span class="info-tip" data-tip="Parsed view of all unique configuration keys detected, comparing left and right values side-by-side with line indicators.">i</span>
+          </h2>
+          <div style="font-size: 0.78rem; color: var(--ink-muted);">
+            Real-time key comparison across both files with line numbers and 1-click surgical transfers
+          </div>
+        </div>
+
+        <div class="inspector-controls">
+          <div class="search-input-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--ink-muted);"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="searchMatrix" class="search-input" placeholder="Search key name or value..." />
+            <span class="info-tip info-tip-left" data-tip="Filter table rows in real-time by typing any part of a key name or value.">i</span>
+          </div>
+
+          <div class="filter-pills">
+            <button class="filter-pill active" data-category="all" id="pillFilterAll">
+              All Keys <span id="countPillAll" class="pill-count">0</span>
+              <span class="info-tip" data-tip="Show all keys found across both configurations.">i</span>
+            </button>
+            <button class="filter-pill filter-pill-conflict" data-category="conflict" id="pillFilterConflict">
+              Conflicts <span id="countPillConflict" class="pill-count">0</span>
+              <span class="info-tip" data-tip="Show only keys that exist in both files but have conflicting values.">i</span>
+            </button>
+            <button class="filter-pill filter-pill-w1" data-category="missing-right" id="pillFilterMissingRight">
+              Only in W1 <span id="countPillMissingRight" class="pill-count">0</span>
+              <span class="info-tip" data-tip="Show keys that exist in Window 1 and are missing from Window 2.">i</span>
+            </button>
+            <button class="filter-pill filter-pill-w2" data-category="missing-left" id="pillFilterMissingLeft">
+              Only in W2 <span id="countPillMissingLeft" class="pill-count">0</span>
+              <span class="info-tip" data-tip="Show keys that exist in Window 2 and are missing from Window 1.">i</span>
+            </button>
+            <button class="filter-pill filter-pill-sync" data-category="in-sync" id="pillFilterInSync">
+              In Sync <span id="countPillInSync" class="pill-count">0</span>
+              <span class="info-tip" data-tip="Show keys that match identically across both configurations.">i</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simplified Action & Color Guide Bar -->
+      <div class="simplified-matrix-bar">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--ink-muted);">Batch Solvers:</span>
+
+          <button id="btnResolveFavorLeft" class="btn btn-sm btn-outline-primary" title="Keep Window 1 values for all conflicting keys">
+            Keep Window 1 for Conflicts
+            <span class="info-tip" data-tip="For all conflicting keys, sets Window 2 values to match Window 1.">i</span>
+          </button>
+
+          <button id="btnResolveFavorRight" class="btn btn-sm btn-outline-primary" title="Keep Window 2 values for all conflicting keys">
+            Keep Window 2 for Conflicts
+            <span class="info-tip" data-tip="For all conflicting keys, sets Window 1 values to match Window 2.">i</span>
+          </button>
+
+          <button id="btnBatchLeftToRight" class="btn btn-sm" title="Copy all keys and values from Window 1 into Window 2">
+            Copy All W1 &rarr; W2
+          </button>
+
+          <button id="btnBatchRightToLeft" class="btn btn-sm" title="Copy all keys and values from Window 2 into Window 1">
+            &larr; Copy All W2 &rarr; W1
+          </button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+          <!-- Matrix Color Info / Legend -->
+          <div class="color-legend-item" style="font-size: 0.74rem;">
+            <span class="color-dot color-dot-amber"></span> <strong>Conflict:</strong> Different value
+          </div>
+          <div class="color-legend-item" style="font-size: 0.74rem;">
+            <span class="color-dot color-dot-red"></span> <strong>Only W1:</strong> Missing in W2
+          </div>
+          <div class="color-legend-item" style="font-size: 0.74rem;">
+            <span class="color-dot color-dot-green"></span> <strong>Only W2:</strong> Missing in W1
+          </div>
+          <div class="color-legend-item" style="font-size: 0.74rem;">
+            <span class="color-dot color-dot-gray"></span> <strong>In Sync:</strong> Matched
+          </div>
+
+          <div class="normalization-toggles">
+            <label class="toggle-label" title="Ignore letter case differences">
+              <input type="checkbox" id="chkIgnoreCase" />
+              <span>Ignore Case</span>
+            </label>
+            <label class="toggle-label" title="Ignore leading/trailing spaces">
+              <input type="checkbox" id="chkIgnoreWhitespace" checked />
+              <span>Trim Spaces</span>
+            </label>
+            <label class="toggle-label" title="Strip quotes during comparison">
+              <input type="checkbox" id="chkTrimQuotes" checked />
+              <span>Trim Quotes</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table Matrix -->
+      <div class="table-container">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th style="width: 140px;">
+                Status
+                <span class="info-tip" data-tip="Status: Conflict (yellow), Missing in W2 (red), Missing in W1 (green), or In Sync (neutral).">i</span>
+              </th>
+              <th style="width: 260px;">
+                Configuration Key &amp; Line
+                <span class="info-tip" data-tip="The parsed key name or interface token, along with the line number in each window.">i</span>
+              </th>
+              <th>
+                Window 1 Value
+                <span class="info-tip" data-tip="Value in Window 1.">i</span>
+              </th>
+              <th style="width: 160px; text-align: center;">
+                Quick Transfer
+                <span class="info-tip" data-tip="1-Click surgical transfer buttons to copy values between windows or remove.">i</span>
+              </th>
+              <th>
+                Window 2 Value
+                <span class="info-tip" data-tip="Value in Window 2.">i</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="matrixTableBody">
+            <!-- Dynamically injected -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+    </div> <!-- /#workspaceContainer -->
+  </div>
+
+  <!-- Consolidated Merge Modal -->
+  <div id="modalMerge" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
+          Automated Unified Merge Generator
+          <span class="info-tip" data-tip="Combines both configuration files into a single consolidated file using your chosen conflict strategy.">i</span>
+        </div>
+        <button id="btnCloseMerge" class="btn btn-sm btn-icon">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+          <div style="font-size: 0.82rem; color: var(--ink-muted);">
+            Select how to resolve differences between Window 1 and Window 2:
+          </div>
+          <div class="tab-group">
+            <button class="tab-btn merge-strat-btn active" data-strat="favor-left">
+              Favor Window 1
+              <span class="info-tip" data-tip="Whenever values conflict, Window 1 value is kept. All unique keys from both windows are retained.">i</span>
+            </button>
+            <button class="tab-btn merge-strat-btn" data-strat="favor-right">
+              Favor Window 2
+              <span class="info-tip" data-tip="Whenever values conflict, Window 2 value is kept. All unique keys from both windows are retained.">i</span>
+            </button>
+            <button class="tab-btn merge-strat-btn" data-strat="union">
+              Combine All (Union)
+              <span class="info-tip" data-tip="Includes every key. Non-conflicting values are retained, with Window 1 taking precedence for identical keys.">i</span>
+            </button>
+          </div>
+        </div>
+
+        <div style="position: relative; border-radius: 8px; border: 1px solid var(--border); overflow: hidden;">
+          <textarea id="textareaMergedOutput" class="editor-textarea" style="height: 320px; background: var(--surface-solid);" readonly placeholder="Merged configuration preview will appear here..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnApplyMergedLeft" class="btn btn-outline-primary">
+          Apply to Window 1
+          <span class="info-tip" data-tip="Replaces Window 1 content with this merged output.">i</span>
+        </button>
+        <button id="btnApplyMergedRight" class="btn btn-outline-primary">
+          Apply to Window 2
+          <span class="info-tip" data-tip="Replaces Window 2 content with this merged output.">i</span>
+        </button>
+        <button id="btnCopyMerged" class="btn btn-primary">
+          Copy to Clipboard
+          <span class="info-tip" data-tip="Copies the consolidated merged configuration to your clipboard.">i</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cyber / Secret Scan Diagnostic Modal -->
+  <div id="modalCyber" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+          Secret &amp; Configuration Drift Scanner
+          <span class="info-tip" data-tip="Audits files for hardcoded secrets, leaked passwords, API tokens, and drift differences.">i</span>
+        </div>
+        <button id="btnCloseCyber" class="btn btn-sm btn-icon">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: var(--surface-hover); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-subtle); font-size: 0.78rem; color: var(--ink-muted); line-height: 1.5;">
+          <strong>Why use this option?</strong> When comparing production and staging configs, engineers often accidentally leak plaintext passwords, API keys, or JWT tokens. This tool detects potential secret exposure across both configs and allows you to redact/mask them before saving or sharing.
+        </div>
+
+        <div class="cyber-terminal" id="cyberTerminalLog">
+          <div class="cyber-term-line"><span class="cyber-term-time">[SYS_INIT]</span> Initiating heuristic security and drift scan...</div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+          <div style="padding: 12px; border-radius: 8px; background: var(--surface-hover); border: 1px solid var(--border);">
+            <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--ink-muted);">
+              Sensitive Secrets Found
+              <span class="info-tip" data-tip="Keys containing 'password', 'secret', 'token', 'key', or 'auth' in their name.">i</span>
+            </div>
+            <div id="cyberStatSecrets" style="font-size: 1.4rem; font-weight: 800; color: var(--amber); margin-top: 4px;">0</div>
+          </div>
+          <div style="padding: 12px; border-radius: 8px; background: var(--surface-hover); border: 1px solid var(--border);">
+            <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--ink-muted);">
+              Total Drift Items
+              <span class="info-tip" data-tip="Sum of all conflicts and missing keys between the two files.">i</span>
+            </div>
+            <div id="cyberStatDrift" style="font-size: 1.4rem; font-weight: 800; color: var(--red); margin-top: 4px;">0</div>
+          </div>
+          <div style="padding: 12px; border-radius: 8px; background: var(--surface-hover); border: 1px solid var(--border);">
+            <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--ink-muted);">
+              Alignment Score
+              <span class="info-tip" data-tip="Proportion of settings in identical synchronization.">i</span>
+            </div>
+            <div id="cyberStatIntegrity" style="font-size: 1.4rem; font-weight: 800; color: var(--green); margin-top: 4px;">100%</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnSanitizeSecrets" class="btn btn-outline-primary">
+          Redact Sensitive Secrets
+          <span class="info-tip" data-tip="Replaces all detected sensitive values with '********_REDACTED' in both windows.">i</span>
+        </button>
+        <button id="btnCloseCyberBottom" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="appToast" class="toast">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #10b981;"><polyline points="20 6 9 17 4 12"/></svg>
+    <span id="toastMsg">Action completed</span>
+  </div>
+
+  <!-- Core JavaScript Application Logic -->
+  <script>
+    // --- Transition & Navigation Engine ---
+    function revealPage() {
+      const pt = document.getElementById('page-transition');
+      if (pt && !pt.classList.contains('is-loaded')) {
+        pt.classList.add('is-loaded'); 
+        pt.classList.remove('is-loading');
+        setTimeout(() => { pt.style.display = 'none'; }, 1000);
+      }
+    }
+
+    window.addEventListener('load', revealPage);
+    if (document.readyState === 'complete') {
+      revealPage();
+    }
+
+    window.goBackToCore = function(e) {
+      if (e) e.preventDefault();
+      const pt = document.getElementById('page-transition');
+      if (pt) {
+        pt.style.display = 'flex'; void pt.offsetWidth;
+        pt.classList.remove('is-loaded'); pt.classList.add('is-leaving');
+        setTimeout(() => {
+          if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'index.html'; }
+        }, 900);
+      } else {
+        if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'index.html'; }
+      }
+    };
+
+    window.addEventListener('pageshow', function(event) {
+      if (event.persisted) {
+        const pt = document.getElementById('page-transition');
+        if (pt) {
+            pt.style.display = 'flex'; pt.classList.remove('is-leaving'); pt.classList.add('is-loaded');
+            setTimeout(() => { pt.style.display = 'none'; }, 1000);
+        }
+      }
+    });
+
+    // --- APPLICATION STATE (Starts Blank) ---
+    const state = {
+      format: 'auto',
+      detectedFormat: 'env',
+      activeFilter: 'all',
+      searchQuery: '',
+      options: {
+        ignoreCase: false,
+        ignoreWhitespace: true,
+        trimQuotes: true
+      },
+      mergeStrategy: 'favor-left',
+      diffItems: [],
+      stats: {
+        totalKeys: 0,
+        conflicts: 0,
+        missingRight: 0,
+        missingLeft: 0,
+        inSync: 0,
+        syncPercent: 100
+      }
+    };
+
+    // --- DOM REFERENCES ---
+    const onboardingContainer = document.getElementById('onboardingContainer');
+    const workspaceContainer = document.getElementById('workspaceContainer');
+    const mainMenuFeatures = document.getElementById('mainMenuFeatures');
+    const btnBackToInput = document.getElementById('btnBackToInput');
+
+    const btnTabOptUpload = document.getElementById('btnTabOptUpload');
+    const btnTabOptPaste = document.getElementById('btnTabOptPaste');
+    const viewOptUpload = document.getElementById('viewOptUpload');
+    const viewOptPaste = document.getElementById('viewOptPaste');
+
+    const dropZone1 = document.getElementById('dropZone1');
+    const dropZone2 = document.getElementById('dropZone2');
+    const onboardFileInput1 = document.getElementById('onboardFileInput1');
+    const onboardFileInput2 = document.getElementById('onboardFileInput2');
+    const btnBrowseFile1 = document.getElementById('btnBrowseFile1');
+    const btnBrowseFile2 = document.getElementById('btnBrowseFile2');
+    const statusFile1 = document.getElementById('statusFile1');
+    const statusFile2 = document.getElementById('statusFile2');
+    const onboardFileInputBoth = document.getElementById('onboardFileInputBoth');
+    const btnCompareUploads = document.getElementById('btnCompareUploads');
+
+    const onboardPasteLeft = document.getElementById('onboardPasteLeft');
+    const onboardPasteRight = document.getElementById('onboardPasteRight');
+    const onboardCountLeft = document.getElementById('onboardCountLeft');
+    const onboardCountRight = document.getElementById('onboardCountRight');
+    const btnComparePasted = document.getElementById('btnComparePasted');
+
+    const textareaLeft = document.getElementById('textareaLeft');
+    const textareaRight = document.getElementById('textareaRight');
+    const titleLeft = document.getElementById('titleLeft');
+    const titleRight = document.getElementById('titleRight');
+    const countLinesLeft = document.getElementById('countLinesLeft');
+    const countLinesRight = document.getElementById('countLinesRight');
+
+    const formatSelect = document.getElementById('formatSelect');
+    const labelDetectedFormat = document.getElementById('labelDetectedFormat');
+
+    const rawEditorContainer = document.getElementById('rawEditorContainer');
+    const visualDiffContainer = document.getElementById('visualDiffContainer');
+    const diffPaneLeft = document.getElementById('diffPaneLeft');
+    const diffPaneRight = document.getElementById('diffPaneRight');
+    const tabModeRaw = document.getElementById('tabModeRaw');
+    const tabModeDiff = document.getElementById('tabModeDiff');
+    const chkSyncScroll = document.getElementById('chkSyncScroll');
+
+    const searchMatrix = document.getElementById('searchMatrix');
+    const matrixTableBody = document.getElementById('matrixTableBody');
+    const badgeFilteredCount = document.getElementById('badgeFilteredCount');
+
+    const statSyncPercent = document.getElementById('statSyncPercent');
+    const statTotalKeys = document.getElementById('statTotalKeys');
+    const statConflicts = document.getElementById('statConflicts');
+    const statMissingRight = document.getElementById('statMissingRight');
+    const statMissingLeft = document.getElementById('statMissingLeft');
+    const statInSync = document.getElementById('statInSync');
+    const statProgressBar = document.getElementById('statProgressBar');
+
+    const chkIgnoreCase = document.getElementById('chkIgnoreCase');
+    const chkIgnoreWhitespace = document.getElementById('chkIgnoreWhitespace');
+    const chkTrimQuotes = document.getElementById('chkTrimQuotes');
+
+    const modalMerge = document.getElementById('modalMerge');
+    const modalCyber = document.getElementById('modalCyber');
+    const textareaMergedOutput = document.getElementById('textareaMergedOutput');
+    const appToast = document.getElementById('appToast');
+    const toastMsg = document.getElementById('toastMsg');
+
+    function showToast(message) {
+      toastMsg.textContent = message;
+      appToast.classList.add('show');
+      setTimeout(() => { appToast.classList.remove('show'); }, 2500);
+    }
+
+    function detectFormat(left, right) {
+      const combined = (left + '\n' + right).trim();
+      if (!combined) return 'env';
+      if ((combined.startsWith('{') && combined.endsWith('}')) || (combined.startsWith('[') && combined.endsWith(']'))) {
+        try { JSON.parse(left.trim() || '{}'); return 'json'; } catch(e){}
+      }
+      if (/^\s*[a-zA-Z0-9_-]+\s*\{/m.test(combined)) return 'stanza';
+      if (/^[a-zA-Z0-9_-]+\s*:\s*.+/m.test(combined) && !combined.includes('=')) return 'yaml';
+      return 'env';
+    }
+
+    function parseConfigLine(rawLine, lineNum) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) return null;
+      if (trimmed.startsWith('#') || trimmed.startsWith(';') || trimmed.startsWith('//') || 
+          trimmed.startsWith('!') || trimmed.startsWith('/*') || trimmed.startsWith('--')) {
+        return { isComment: true, raw: rawLine, lineNum };
+      }
+
+      const delimIdx = trimmed.search(/[:=]/);
+      if (delimIdx !== -1) {
+        const key = trimmed.substring(0, delimIdx).trim();
+        const delimChar = trimmed.charAt(delimIdx);
+        const val = trimmed.substring(delimIdx + 1).trim();
+        if (key) {
+          return { key, val, delimiter: delimChar === '=' ? '=' : ': ', lineNum, raw: rawLine };
+        }
+      }
+
+      const multiSpaceMatch = trimmed.match(/^([^\s]+)(\s{2,}|\t)(.+)$/);
+      if (multiSpaceMatch) {
+        return {
+          key: multiSpaceMatch[1].trim(),
+          delimiter: multiSpaceMatch[2],
+          val: multiSpaceMatch[3].trim(),
+          lineNum,
+          raw: rawLine
+        };
+      }
+
+      const singleSpaceMatch = trimmed.match(/^([^\s]+)(\s+)(.+)$/);
+      if (singleSpaceMatch) {
+        return {
+          key: singleSpaceMatch[1].trim(),
+          delimiter: singleSpaceMatch[2],
+          val: singleSpaceMatch[3].trim(),
+          lineNum,
+          raw: rawLine
+        };
+      }
+
+      return {
+        key: trimmed,
+        delimiter: ' ',
+        val: '[defined]',
+        lineNum,
+        raw: rawLine
+      };
+    }
+
+    function parseEnvOrIni(text) {
+      const map = new Map();
+      const lines = text.split('\n');
+      lines.forEach((line, idx) => {
+        const parsed = parseConfigLine(line, idx + 1);
+        if (!parsed || parsed.isComment) return;
+        map.set(parsed.key, {
+          val: parsed.val,
+          lineNum: parsed.lineNum,
+          delimiter: parsed.delimiter,
+          raw: line
+        });
+      });
+      return map;
+    }
+
+    function parseJsonMap(text) {
+      const map = new Map();
+      try {
+        const lines = text.split('\n');
+        const obj = JSON.parse(text);
+        function recurse(o, prefix = '') {
+          if (o !== null && typeof o === 'object') {
+            for (const [k, v] of Object.entries(o)) {
+              const fullKey = prefix ? prefix + '.' + k : k;
+              if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+                recurse(v, fullKey);
+              } else {
+                const lineIdx = lines.findIndex(l => l.includes(`"${k}"`));
+                map.set(fullKey, {
+                  val: typeof v === 'string' ? v : JSON.stringify(v),
+                  lineNum: lineIdx !== -1 ? lineIdx + 1 : 1,
+                  delimiter: ': ',
+                  raw: ''
+                });
+              }
+            }
+          }
+        }
+        recurse(obj);
+      } catch (e) {
+        return parseEnvOrIni(text);
+      }
+      return map;
+    }
+
+    function parseYamlOrStanza(text) {
+      const map = new Map();
+      const lines = text.split('\n');
+      let stack = [];
+      lines.forEach((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('!') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return;
+        if (trimmed.endsWith('{')) {
+          const blockName = trimmed.replace('{', '').trim();
+          stack.push(blockName);
+          return;
+        }
+        if (trimmed === '}') {
+          stack.pop();
+          return;
+        }
+        const delim = trimmed.search(/[:=;]/);
+        if (delim !== -1) {
+          let key = trimmed.substring(0, delim).trim();
+          let val = trimmed.substring(delim + 1).replace(';', '').trim();
+          const fullKey = stack.length ? stack.join('.') + '.' + key : key;
+          map.set(fullKey, {
+            val,
+            lineNum: idx + 1,
+            delimiter: ': ',
+            raw: line
+          });
+          return;
+        }
+        const parsed = parseConfigLine(line, idx + 1);
+        if (parsed && !parsed.isComment) {
+          const fullKey = stack.length ? stack.join('.') + '.' + parsed.key : parsed.key;
+          map.set(fullKey, {
+            val: parsed.val,
+            lineNum: parsed.lineNum,
+            delimiter: parsed.delimiter,
+            raw: line
+          });
+        }
+      });
+      return map.size > 0 ? map : parseEnvOrIni(text);
+    }
+
+    function parseToMap(text, fmt) {
+      if (fmt === 'json') return parseJsonMap(text);
+      if (fmt === 'yaml' || fmt === 'stanza') return parseYamlOrStanza(text);
+      return parseEnvOrIni(text);
+    }
+
+    function isSensitiveKey(key) {
+      const upper = key.toUpperCase();
+      return upper.includes('PASSWORD') || upper.includes('SECRET') || upper.includes('KEY') ||
+             upper.includes('TOKEN') || upper.includes('CREDENTIAL') || upper.includes('AUTH');
+    }
+
+    function normalizeVal(val, opts) {
+      if (val === null || val === undefined) return '';
+      let res = String(val);
+      if (opts.ignoreWhitespace) res = res.trim();
+      if (opts.trimQuotes) res = res.replace(/^["'](.*)["']$/, '$1');
+      if (opts.ignoreCase) res = res.toLowerCase();
+      return res;
+    }
+
+    function recomputeDiff() {
+      const leftText = textareaLeft.value;
+      const rightText = textareaRight.value;
+
+      const leftLines = leftText ? leftText.split('\n').length : 0;
+      const rightLines = rightText ? rightText.split('\n').length : 0;
+      countLinesLeft.textContent = leftLines + ' lines';
+      countLinesRight.textContent = rightLines + ' lines';
+
+      let fmt = state.format;
+      if (fmt === 'auto') {
+        fmt = detectFormat(leftText, rightText);
+      }
+      state.detectedFormat = fmt;
+      labelDetectedFormat.textContent = 'Detected: ' + fmt.toUpperCase();
+
+      const leftMap = parseToMap(leftText, fmt);
+      const rightMap = parseToMap(rightText, fmt);
+
+      const allKeys = Array.from(new Set([...leftMap.keys(), ...rightMap.keys()])).sort();
+      const diffItems = [];
+
+      let conflicts = 0;
+      let missingRight = 0;
+      let missingLeft = 0;
+      let inSync = 0;
+
+      allKeys.forEach(key => {
+        const leftEntry = leftMap.get(key) || null;
+        const rightEntry = rightMap.get(key) || null;
+        const hasLeft = !!leftEntry;
+        const hasRight = !!rightEntry;
+        const leftVal = leftEntry ? leftEntry.val : null;
+        const rightVal = rightEntry ? rightEntry.val : null;
+        const leftLine = leftEntry ? leftEntry.lineNum : null;
+        const rightLine = rightEntry ? rightEntry.lineNum : null;
+        const delimiter = (leftEntry && leftEntry.delimiter) || (rightEntry && rightEntry.delimiter) || '=';
+
+        let category = 'in-sync';
+        if (hasLeft && !hasRight) {
+          category = 'missing-right';
+          missingRight++;
+        } else if (!hasLeft && hasRight) {
+          category = 'missing-left';
+          missingLeft++;
+        } else if (hasLeft && hasRight) {
+          const normL = normalizeVal(leftVal, state.options);
+          const normR = normalizeVal(rightVal, state.options);
+          if (normL === normR) {
+            category = 'in-sync';
+            inSync++;
+          } else {
+            category = 'conflict';
+            conflicts++;
+          }
+        }
+
+        diffItems.push({
+          key,
+          leftValue: leftVal,
+          rightValue: rightVal,
+          leftLine,
+          rightLine,
+          delimiter,
+          category,
+          isSensitive: isSensitiveKey(key)
+        });
+      });
+
+      state.diffItems = diffItems;
+      const totalKeys = allKeys.length;
+      const syncPercent = totalKeys > 0 ? Math.round((inSync / totalKeys) * 100) : 100;
+
+      state.stats = { totalKeys, conflicts, missingRight, missingLeft, inSync, syncPercent };
+
+      statTotalKeys.textContent = totalKeys;
+      statConflicts.textContent = conflicts;
+      statMissingRight.textContent = missingRight;
+      statMissingLeft.textContent = missingLeft;
+      statInSync.textContent = inSync;
+      statSyncPercent.textContent = syncPercent + '%';
+      statProgressBar.style.width = syncPercent + '%';
+
+      const countPillAll = document.getElementById('countPillAll');
+      const countPillConflict = document.getElementById('countPillConflict');
+      const countPillMissingRight = document.getElementById('countPillMissingRight');
+      const countPillMissingLeft = document.getElementById('countPillMissingLeft');
+      const countPillInSync = document.getElementById('countPillInSync');
+
+      if (countPillAll) countPillAll.textContent = totalKeys;
+      if (countPillConflict) countPillConflict.textContent = conflicts;
+      if (countPillMissingRight) countPillMissingRight.textContent = missingRight;
+      if (countPillMissingLeft) countPillMissingLeft.textContent = missingLeft;
+      if (countPillInSync) countPillInSync.textContent = inSync;
+
+      renderMatrixTable();
+      renderVisualDiff();
+    }
+
+    function renderMatrixTable() {
+      const q = state.searchQuery.toLowerCase();
+      const cat = state.activeFilter;
+
+      const filtered = state.diffItems.filter(item => {
+        if (cat !== 'all' && item.category !== cat) return false;
+        if (q) {
+          const matchKey = item.key.toLowerCase().includes(q);
+          const matchLeft = item.leftValue && item.leftValue.toLowerCase().includes(q);
+          const matchRight = item.rightValue && item.rightValue.toLowerCase().includes(q);
+          return matchKey || matchLeft || matchRight;
+        }
+        return true;
+      });
+
+      badgeFilteredCount.textContent = filtered.length + ' items';
+
+      if (filtered.length === 0) {
+        matrixTableBody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:center; padding: 40px; color: var(--ink-muted);">
+              ${state.diffItems.length === 0 ? 'Both configuration windows are currently blank. Upload or paste configs to begin comparing.' : 'No configuration keys match current filter or search criteria.'}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      let html = '';
+      filtered.forEach(item => {
+        let badge = '';
+        if (item.category === 'in-sync') badge = '<span class="badge-pill badge-green">In Sync</span>';
+        else if (item.category === 'conflict') badge = '<span class="badge-pill badge-amber">Conflict</span>';
+        else if (item.category === 'missing-right') badge = '<span class="badge-pill badge-red">&larr; Only W1</span>';
+        else if (item.category === 'missing-left') badge = '<span class="badge-pill badge-green">&rarr; Only W2</span>';
+
+        const shieldIcon = item.isSensitive ? '<span title="Sensitive credential detected (password/key/token)" style="color: var(--amber); margin-left: 4px;">&#128274;</span>' : '';
+
+        let lineInfo = '';
+        if (item.leftLine && item.rightLine) {
+          if (item.leftLine === item.rightLine) {
+            lineInfo = `<span class="line-badge" title="Appears on line ${item.leftLine} in both windows">Line ${item.leftLine}</span>`;
+          } else {
+            lineInfo = `<span class="line-badge" title="Window 1 line ${item.leftLine}, Window 2 line ${item.rightLine}">W1: L${item.leftLine} &middot; W2: L${item.rightLine}</span>`;
+          }
+        } else if (item.leftLine) {
+          lineInfo = `<span class="line-badge" title="Appears on line ${item.leftLine} in Window 1">W1: L${item.leftLine}</span>`;
+        } else if (item.rightLine) {
+          lineInfo = `<span class="line-badge" title="Appears on line ${item.rightLine} in Window 2">W2: L${item.rightLine}</span>`;
+        }
+
+        let leftDisplay = '<span style="color: var(--ink-muted); font-style: italic; font-size: 0.8rem;">[Not in W1]</span>';
+        if (item.leftValue !== null) {
+          leftDisplay = `<div class="diff-val-box">${escapeHtml(item.leftValue)}</div>`;
+        }
+
+        let rightDisplay = '<span style="color: var(--ink-muted); font-style: italic; font-size: 0.8rem;">[Not in W2]</span>';
+        if (item.rightValue !== null) {
+          rightDisplay = `<div class="diff-val-box">${escapeHtml(item.rightValue)}</div>`;
+        }
+
+        if (item.category === 'conflict' && item.leftValue !== null && item.rightValue !== null) {
+          leftDisplay = `<div class="diff-val-box" style="border-color: var(--amber); background: rgba(245, 158, 11, 0.08); font-weight: 600; color: #b45309;">${escapeHtml(item.leftValue)}</div>`;
+          rightDisplay = `<div class="diff-val-box" style="border-color: var(--amber); background: rgba(245, 158, 11, 0.08); font-weight: 600; color: #b45309;">${escapeHtml(item.rightValue)}</div>`;
+        }
+
+        let actionBtns = '';
+        if (item.category === 'conflict') {
+          actionBtns = `
+            <div style="display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap;">
+              <button class="btn btn-sm btn-transfer btn-action-apply-lr" data-key="${escapeHtml(item.key)}" title="Use Window 1 value in Window 2">Use W1 &rarr;</button>
+              <button class="btn btn-sm btn-transfer btn-action-apply-rl" data-key="${escapeHtml(item.key)}" title="Use Window 2 value in Window 1">&larr; Use W2</button>
+              <button class="btn btn-sm btn-action-del" data-key="${escapeHtml(item.key)}" title="Delete key from both">&times;</button>
+            </div>
+          `;
+        } else if (item.category === 'missing-right') {
+          actionBtns = `
+            <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <button class="btn btn-sm btn-transfer btn-action-apply-lr" data-key="${escapeHtml(item.key)}" title="Copy key & value into Window 2">Copy to W2 &rarr;</button>
+              <button class="btn btn-sm btn-action-del" data-key="${escapeHtml(item.key)}" title="Delete key">&times;</button>
+            </div>
+          `;
+        } else if (item.category === 'missing-left') {
+          actionBtns = `
+            <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <button class="btn btn-sm btn-transfer btn-action-apply-rl" data-key="${escapeHtml(item.key)}" title="Copy key & value into Window 1">&larr; Copy to W1</button>
+              <button class="btn btn-sm btn-action-del" data-key="${escapeHtml(item.key)}" title="Delete key">&times;</button>
+            </div>
+          `;
+        } else {
+          actionBtns = `
+            <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
+              <span style="color: var(--green); font-size: 0.76rem; font-weight: 600;">&#10003; Identical</span>
+              <button class="btn btn-sm btn-action-del" data-key="${escapeHtml(item.key)}" title="Delete key from both" style="color: var(--ink-muted);">&times;</button>
+            </div>
+          `;
+        }
+
+        html += `
+          <tr>
+            <td>${badge}</td>
+            <td><div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;"><span class="key-badge">${escapeHtml(item.key)}</span>${shieldIcon}${lineInfo}</div></td>
+            <td>${leftDisplay}</td>
+            <td style="text-align: center;">${actionBtns}</td>
+            <td>${rightDisplay}</td>
+          </tr>
+        `;
+      });
+
+      matrixTableBody.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderVisualDiff() {
+      const leftLines = textareaLeft.value ? textareaLeft.value.split('\n') : [];
+      const rightLines = textareaRight.value ? textareaRight.value.split('\n') : [];
+      const maxLines = Math.max(leftLines.length, rightLines.length);
+
+      if (maxLines === 0) {
+        diffPaneLeft.innerHTML = '<div style="padding: 20px; color: var(--ink-muted); text-align: center;">Window 1 is empty.</div>';
+        diffPaneRight.innerHTML = '<div style="padding: 20px; color: var(--ink-muted); text-align: center;">Window 2 is empty.</div>';
+        return;
+      }
+
+      let leftHtml = '';
+      let rightHtml = '';
+
+      for (let i = 0; i < maxLines; i++) {
+        const lText = leftLines[i] !== undefined ? leftLines[i] : null;
+        const rText = rightLines[i] !== undefined ? rightLines[i] : null;
+
+        let lClass = 'diff-line-row';
+        let rClass = 'diff-line-row';
+
+        if (lText !== null && rText === null) {
+          lClass += ' diff-line-removed';
+          rClass += ' diff-line-empty';
+        } else if (lText === null && rText !== null) {
+          lClass += ' diff-line-empty';
+          rClass += ' diff-line-added';
+        } else if (lText !== rText) {
+          lClass += ' diff-line-changed';
+          rClass += ' diff-line-changed';
+        }
+
+        leftHtml += `
+          <div class="${lClass}">
+            <div class="diff-num">${lText !== null ? (i + 1) : ''}</div>
+            <div class="diff-gutter-action btn-gutter-push" data-line="${escapeHtml(lText || '')}" title="Push line to Window 2">&rarr;</div>
+            <div class="diff-text">${escapeHtml(lText !== null ? lText : '')}</div>
+          </div>
+        `;
+
+        rightHtml += `
+          <div class="${rClass}">
+            <div class="diff-num">${rText !== null ? (i + 1) : ''}</div>
+            <div class="diff-gutter-action btn-gutter-pull" data-line="${escapeHtml(rText || '')}" title="Pull line to Window 1">&larr;</div>
+            <div class="diff-text">${escapeHtml(rText !== null ? rText : '')}</div>
+          </div>
+        `;
+      }
+
+      diffPaneLeft.innerHTML = leftHtml;
+      diffPaneRight.innerHTML = rightHtml;
+    }
+
+    let isSyncingLeft = false;
+    let isSyncingRight = false;
+
+    textareaLeft.addEventListener('scroll', () => {
+      if (!chkSyncScroll.checked || isSyncingLeft) return;
+      isSyncingRight = true;
+      textareaRight.scrollTop = textareaLeft.scrollTop;
+      textareaRight.scrollLeft = textareaLeft.scrollLeft;
+      isSyncingRight = false;
+    });
+
+    textareaRight.addEventListener('scroll', () => {
+      if (!chkSyncScroll.checked || isSyncingRight) return;
+      isSyncingLeft = true;
+      textareaLeft.scrollTop = textareaRight.scrollTop;
+      textareaLeft.scrollLeft = textareaRight.scrollLeft;
+      isSyncingLeft = false;
+    });
+
+    diffPaneLeft.addEventListener('scroll', () => {
+      if (!chkSyncScroll.checked || isSyncingLeft) return;
+      isSyncingRight = true;
+      diffPaneRight.scrollTop = diffPaneLeft.scrollTop;
+      diffPaneRight.scrollLeft = diffPaneLeft.scrollLeft;
+      isSyncingRight = false;
+    });
+
+    diffPaneRight.addEventListener('scroll', () => {
+      if (!chkSyncScroll.checked || isSyncingRight) return;
+      isSyncingLeft = true;
+      diffPaneLeft.scrollTop = diffPaneRight.scrollTop;
+      diffPaneLeft.scrollLeft = diffPaneRight.scrollLeft;
+      isSyncingLeft = false;
+    });
+
+    tabModeRaw.addEventListener('click', () => {
+      tabModeRaw.classList.add('active');
+      tabModeDiff.classList.remove('active');
+      rawEditorContainer.style.display = 'grid';
+      visualDiffContainer.style.display = 'none';
+    });
+
+    tabModeDiff.addEventListener('click', () => {
+      tabModeDiff.classList.add('active');
+      tabModeRaw.classList.remove('active');
+      rawEditorContainer.style.display = 'none';
+      visualDiffContainer.style.display = 'grid';
+      renderVisualDiff();
+    });
+
+    function openWorkspace(focusDiff = true) {
+      onboardingContainer.style.display = 'none';
+      workspaceContainer.style.display = 'flex';
+      mainMenuFeatures.style.display = 'flex';
+
+      if (focusDiff) {
+        tabModeDiff.classList.add('active');
+        tabModeRaw.classList.remove('active');
+        visualDiffContainer.style.display = 'grid';
+        rawEditorContainer.style.display = 'none';
+      }
+      recomputeDiff();
+      renderVisualDiff();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function returnToOnboarding() {
+      onboardPasteLeft.value = textareaLeft.value;
+      onboardPasteRight.value = textareaRight.value;
+      updateOnboardPasteCounts();
+
+      onboardingContainer.style.display = 'flex';
+      workspaceContainer.style.display = 'none';
+      mainMenuFeatures.style.display = 'none';
+    }
+
+    btnBackToInput.addEventListener('click', returnToOnboarding);
+
+    let onboardFile1 = null;
+    let onboardFile2 = null;
+
+    function handleFile1Selection(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        onboardFile1 = { name: file.name, content: e.target.result };
+        dropZone1.classList.add('uploaded');
+        statusFile1.innerHTML = `<span class="upload-file-status has-file">&#10003; ${escapeHtml(file.name)} (${(file.size / 1024).toFixed(1)} KB)</span>`;
+        checkBothUploaded();
+      };
+      reader.readAsText(file);
+    }
+
+    function handleFile2Selection(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        onboardFile2 = { name: file.name, content: e.target.result };
+        dropZone2.classList.add('uploaded');
+        statusFile2.innerHTML = `<span class="upload-file-status has-file">&#10003; ${escapeHtml(file.name)} (${(file.size / 1024).toFixed(1)} KB)</span>`;
+        checkBothUploaded();
+      };
+      reader.readAsText(file);
+    }
+
+    function checkBothUploaded() {
+      if (onboardFile1 && onboardFile2) {
+        btnCompareUploads.disabled = false;
+      }
+    }
+
+    btnBrowseFile1.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onboardFileInput1.click();
+    });
+    dropZone1.addEventListener('click', () => onboardFileInput1.click());
+    onboardFileInput1.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) handleFile1Selection(e.target.files[0]);
+    });
+
+    btnBrowseFile2.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onboardFileInput2.click();
+    });
+    dropZone2.addEventListener('click', () => onboardFileInput2.click());
+    onboardFileInput2.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) handleFile2Selection(e.target.files[0]);
+    });
+
+    function setupDragDrop(zone, onFile) {
+      ['dragenter', 'dragover'].forEach(name => {
+        zone.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach(name => {
+        zone.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.remove('dragover');
+        });
+      });
+      zone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          onFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+    setupDragDrop(dropZone1, handleFile1Selection);
+    setupDragDrop(dropZone2, handleFile2Selection);
+
+    onboardFileInputBoth.addEventListener('change', (e) => {
+      const files = e.target.files;
+      if (!files || files.length === 0) return;
+      if (files.length === 1) {
+        handleFile1Selection(files[0]);
+      } else {
+        handleFile1Selection(files[0]);
+        handleFile2Selection(files[1]);
+        const r1 = new FileReader();
+        r1.onload = (e1) => {
+          const r2 = new FileReader();
+          r2.onload = (e2) => {
+            textareaLeft.value = e1.target.result;
+            titleLeft.value = files[0].name;
+            textareaRight.value = e2.target.result;
+            titleRight.value = files[1].name;
+            openWorkspace(true);
+            showToast(`Loaded "${files[0].name}" and "${files[1].name}"`);
+          };
+          r2.readAsText(files[1]);
+        };
+        r1.readAsText(files[0]);
+      }
+    });
+
+    btnCompareUploads.addEventListener('click', () => {
+      if (!onboardFile1 || !onboardFile2) return;
+      textareaLeft.value = onboardFile1.content;
+      titleLeft.value = onboardFile1.name;
+      textareaRight.value = onboardFile2.content;
+      titleRight.value = onboardFile2.name;
+      openWorkspace(true);
+      showToast(`Comparing "${onboardFile1.name}" and "${onboardFile2.name}"`);
+    });
+
+    function updateOnboardPasteCounts() {
+      const l = onboardPasteLeft.value ? onboardPasteLeft.value.split('\n').length : 0;
+      const r = onboardPasteRight.value ? onboardPasteRight.value.split('\n').length : 0;
+      onboardCountLeft.textContent = l + ' lines';
+      onboardCountRight.textContent = r + ' lines';
+    }
+
+    onboardPasteLeft.addEventListener('input', updateOnboardPasteCounts);
+    onboardPasteRight.addEventListener('input', updateOnboardPasteCounts);
+
+    btnComparePasted.addEventListener('click', () => {
+      textareaLeft.value = onboardPasteLeft.value;
+      textareaRight.value = onboardPasteRight.value;
+      titleLeft.value = 'Window 1 (Config A)';
+      titleRight.value = 'Window 2 (Config B)';
+      openWorkspace(true);
+      showToast('Visual Diff generated from pasted code');
+    });
+
+    btnTabOptUpload.addEventListener('click', () => {
+      btnTabOptUpload.classList.add('active');
+      btnTabOptPaste.classList.remove('active');
+      viewOptUpload.style.display = 'block';
+      viewOptPaste.style.display = 'none';
+    });
+
+    btnTabOptPaste.addEventListener('click', () => {
+      btnTabOptPaste.classList.add('active');
+      btnTabOptUpload.classList.remove('active');
+      viewOptPaste.style.display = 'block';
+      viewOptUpload.style.display = 'none';
+    });
+
+    const fileInputLeft = document.getElementById('fileInputLeft');
+    fileInputLeft.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        textareaLeft.value = ev.target.result;
+        titleLeft.value = file.name;
+        recomputeDiff();
+        showToast(`Loaded ${file.name} into Window 1`);
+      };
+      reader.readAsText(file);
+      fileInputLeft.value = '';
+    });
+
+    const fileInputRight = document.getElementById('fileInputRight');
+    fileInputRight.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        textareaRight.value = ev.target.result;
+        titleRight.value = file.name;
+        recomputeDiff();
+        showToast(`Loaded ${file.name} into Window 2`);
+      };
+      reader.readAsText(file);
+      fileInputRight.value = '';
+    });
+
+    document.getElementById('btnCopyLeft').addEventListener('click', () => {
+      navigator.clipboard.writeText(textareaLeft.value);
+      showToast('Copied Window 1 content to clipboard');
+    });
+
+    document.getElementById('btnCopyRight').addEventListener('click', () => {
+      navigator.clipboard.writeText(textareaRight.value);
+      showToast('Copied Window 2 content to clipboard');
+    });
+
+    document.getElementById('btnClearLeft').addEventListener('click', () => {
+      textareaLeft.value = '';
+      recomputeDiff();
+      showToast('Cleared Window 1');
+    });
+
+    document.getElementById('btnClearRight').addEventListener('click', () => {
+      textareaRight.value = '';
+      recomputeDiff();
+      showToast('Cleared Window 2');
+    });
+
+    document.getElementById('btnSwap').addEventListener('click', () => {
+      const tempText = textareaLeft.value;
+      textareaLeft.value = textareaRight.value;
+      textareaRight.value = tempText;
+
+      const tempTitle = titleLeft.value;
+      titleLeft.value = titleRight.value;
+      titleRight.value = tempTitle;
+
+      recomputeDiff();
+      showToast('Swapped Window 1 & Window 2');
+    });
+
+    textareaLeft.addEventListener('input', recomputeDiff);
+    textareaRight.addEventListener('input', recomputeDiff);
+    formatSelect.addEventListener('change', (e) => {
+      state.format = e.target.value;
+      recomputeDiff();
+    });
+
+    chkIgnoreCase.addEventListener('change', (e) => {
+      state.options.ignoreCase = e.target.checked;
+      recomputeDiff();
+    });
+
+    chkIgnoreWhitespace.addEventListener('change', (e) => {
+      state.options.ignoreWhitespace = e.target.checked;
+      recomputeDiff();
+    });
+
+    chkTrimQuotes.addEventListener('change', (e) => {
+      state.options.trimQuotes = e.target.checked;
+      recomputeDiff();
+    });
+
+    searchMatrix.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderMatrixTable();
+    });
+
+    document.querySelectorAll('.stat-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const filter = card.dataset.filter;
+        document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        state.activeFilter = filter;
+
+        document.querySelectorAll('.filter-pill').forEach(pill => {
+          if (pill.dataset.category === filter) pill.classList.add('active');
+          else pill.classList.remove('active');
+        });
+
+        renderMatrixTable();
+      });
+    });
+
+    document.querySelectorAll('.filter-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        const cat = pill.dataset.category;
+        document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        state.activeFilter = cat;
+
+        document.querySelectorAll('.stat-card').forEach(c => {
+          if (c.dataset.filter === cat) c.classList.add('active');
+          else c.classList.remove('active');
+        });
+
+        renderMatrixTable();
+      });
+    });
+
+    function applySingleKey(currentText, targetKey, val, mode = 'set') {
+      const lines = currentText.split('\n');
+      let found = false;
+      const newLines = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const rawLine = lines[i];
+        const parsed = parseConfigLine(rawLine, i + 1);
+
+        if (parsed && !parsed.isComment && parsed.key === targetKey) {
+          found = true;
+          if (mode === 'set') {
+            const delim = parsed.delimiter || '=';
+            newLines.push(`${targetKey}${delim}${val}`);
+          }
+          continue;
+        }
+        newLines.push(rawLine);
+      }
+
+      if (!found && mode === 'set') {
+        if (newLines.length > 0 && newLines[newLines.length - 1].trim() !== '') {
+          newLines.push('');
+        }
+        const item = state.diffItems.find(it => it.key === targetKey);
+        const delim = (item && item.delimiter) ? item.delimiter : '=';
+        newLines.push(`${targetKey}${delim}${val}`);
+      }
+
+      return newLines.join('\n');
+    }
+
+    matrixTableBody.addEventListener('click', (e) => {
+      const btnLR = e.target.closest('.btn-action-apply-lr');
+      if (btnLR) {
+        const key = btnLR.dataset.key;
+        const item = state.diffItems.find(i => i.key === key);
+        if (item && item.leftValue !== null) {
+          textareaRight.value = applySingleKey(textareaRight.value, key, item.leftValue, 'set');
+          recomputeDiff();
+          showToast(`Copied '${key}' value to Window 2`);
+        }
+        return;
+      }
+
+      const btnRL = e.target.closest('.btn-action-apply-rl');
+      if (btnRL) {
+        const key = btnRL.dataset.key;
+        const item = state.diffItems.find(i => i.key === key);
+        if (item && item.rightValue !== null) {
+          textareaLeft.value = applySingleKey(textareaLeft.value, key, item.rightValue, 'set');
+          recomputeDiff();
+          showToast(`Copied '${key}' value to Window 1`);
+        }
+        return;
+      }
+
+      const btnDel = e.target.closest('.btn-action-del');
+      if (btnDel) {
+        const key = btnDel.dataset.key;
+        textareaLeft.value = applySingleKey(textareaLeft.value, key, '', 'delete');
+        textareaRight.value = applySingleKey(textareaRight.value, key, '', 'delete');
+        recomputeDiff();
+        showToast(`Deleted '${key}' from both windows`);
+        return;
+      }
+    });
+
+    visualDiffContainer.addEventListener('click', (e) => {
+      const pushBtn = e.target.closest('.btn-gutter-push');
+      if (pushBtn) {
+        const line = pushBtn.dataset.line;
+        if (line) {
+          textareaRight.value = textareaRight.value ? textareaRight.value + '\n' + line : line;
+          recomputeDiff();
+          showToast('Pushed line to Window 2');
+        }
+        return;
+      }
+
+      const pullBtn = e.target.closest('.btn-gutter-pull');
+      if (pullBtn) {
+        const line = pullBtn.dataset.line;
+        if (line) {
+          textareaLeft.value = textareaLeft.value ? textareaLeft.value + '\n' + line : line;
+          recomputeDiff();
+          showToast('Pulled line to Window 1');
+        }
+        return;
+      }
+    });
+
+    document.getElementById('btnBatchLeftToRight').addEventListener('click', () => {
+      let updatedRight = textareaRight.value;
+      state.diffItems.forEach(item => {
+        if (item.leftValue !== null && (item.category === 'conflict' || item.category === 'missing-right')) {
+          updatedRight = applySingleKey(updatedRight, item.key, item.leftValue, 'set');
+        }
+      });
+      textareaRight.value = updatedRight;
+      recomputeDiff();
+      showToast('Merged all Left items into Right');
+    });
+
+    document.getElementById('btnBatchRightToLeft').addEventListener('click', () => {
+      let updatedLeft = textareaLeft.value;
+      state.diffItems.forEach(item => {
+        if (item.rightValue !== null && (item.category === 'conflict' || item.category === 'missing-left')) {
+          updatedLeft = applySingleKey(updatedLeft, item.key, item.rightValue, 'set');
+        }
+      });
+      textareaLeft.value = updatedLeft;
+      recomputeDiff();
+      showToast('Merged all Right items into Left');
+    });
+
+    document.getElementById('btnResolveFavorLeft').addEventListener('click', () => {
+      let updatedRight = textareaRight.value;
+      state.diffItems.filter(i => i.category === 'conflict').forEach(item => {
+        if (item.leftValue !== null) {
+          updatedRight = applySingleKey(updatedRight, item.key, item.leftValue, 'set');
+        }
+      });
+      textareaRight.value = updatedRight;
+      recomputeDiff();
+      showToast('Resolved all conflicts favoring Window 1');
+    });
+
+    document.getElementById('btnResolveFavorRight').addEventListener('click', () => {
+      let updatedLeft = textareaLeft.value;
+      state.diffItems.filter(i => i.category === 'conflict').forEach(item => {
+        if (item.rightValue !== null) {
+          updatedLeft = applySingleKey(updatedLeft, item.key, item.rightValue, 'set');
+        }
+      });
+      textareaLeft.value = updatedLeft;
+      recomputeDiff();
+      showToast('Resolved all conflicts favoring Window 2');
+    });
+
+    const btnThemeToggle = document.getElementById('btnThemeToggle');
+    const themeIconSun = document.getElementById('themeIconSun');
+    const themeIconMoon = document.getElementById('themeIconMoon');
+
+    function updateThemeIcons(isDark) {
+      if (isDark) {
+        themeIconSun.style.display = 'block';
+        themeIconMoon.style.display = 'none';
+      } else {
+        themeIconSun.style.display = 'none';
+        themeIconMoon.style.display = 'block';
+      }
+    }
+
+    btnThemeToggle.addEventListener('click', () => {
+      const isDark = document.body.classList.toggle('dark-theme');
+      updateThemeIcons(isDark);
+      localStorage.setItem('config_diff_dark_mode', isDark ? '1' : '0');
+    });
+
+    if (localStorage.getItem('config_diff_dark_mode') === '1') {
+      document.body.classList.add('dark-theme');
+      updateThemeIcons(true);
+    }
+
+    const btnOpenMerge = document.getElementById('btnOpenMerge');
+    const btnCloseMerge = document.getElementById('btnCloseMerge');
+
+    function generateMergedText() {
+      const strat = state.mergeStrategy;
+      const lines = [];
+      lines.push(`# --- CONSOLIDATED MERGE OUTPUT ---`);
+      lines.push(`# Strategy: ${strat === 'favor-left' ? 'Favor Window 1' : strat === 'favor-right' ? 'Favor Window 2' : 'Full Union'} | Total Keys: ${state.diffItems.length}`);
+      lines.push('');
+
+      state.diffItems.forEach(item => {
+        let valToUse = null;
+        if (item.category === 'in-sync') {
+          valToUse = item.leftValue;
+        } else if (item.category === 'missing-right') {
+          valToUse = item.leftValue;
+        } else if (item.category === 'missing-left') {
+          valToUse = item.rightValue;
+        } else if (item.category === 'conflict') {
+          if (strat === 'favor-left') valToUse = item.leftValue;
+          else if (strat === 'favor-right') valToUse = item.rightValue;
+          else {
+            valToUse = item.leftValue;
+          }
+        }
+
+        if (valToUse !== null) {
+          const delim = item.delimiter || '=';
+          lines.push(`${item.key}${delim}${valToUse}`);
+        }
+      });
+
+      return lines.join('\n');
+    }
+
+    btnOpenMerge.addEventListener('click', () => {
+      textareaMergedOutput.value = generateMergedText();
+      modalMerge.classList.add('active');
+    });
+
+    btnCloseMerge.addEventListener('click', () => {
+      modalMerge.classList.remove('active');
+    });
+
+    document.querySelectorAll('.merge-strat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.merge-strat-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.mergeStrategy = btn.dataset.strat;
+        textareaMergedOutput.value = generateMergedText();
+      });
+    });
+
+    document.getElementById('btnCopyMerged').addEventListener('click', () => {
+      navigator.clipboard.writeText(textareaMergedOutput.value);
+      showToast('Copied consolidated merged config to clipboard');
+    });
+
+    document.getElementById('btnApplyMergedLeft').addEventListener('click', () => {
+      textareaLeft.value = textareaMergedOutput.value;
+      recomputeDiff();
+      modalMerge.classList.remove('active');
+      showToast('Applied merged config to Window 1');
+    });
+
+    document.getElementById('btnApplyMergedRight').addEventListener('click', () => {
+      textareaRight.value = textareaMergedOutput.value;
+      recomputeDiff();
+      modalMerge.classList.remove('active');
+      showToast('Applied merged config to Window 2');
+    });
+
+    const btnCyberScan = document.getElementById('btnCyberScan');
+    const btnCloseCyber = document.getElementById('btnCloseCyber');
+    const btnCloseCyberBottom = document.getElementById('btnCloseCyberBottom');
+    const cyberTerminalLog = document.getElementById('cyberTerminalLog');
+    const cyberStatSecrets = document.getElementById('cyberStatSecrets');
+    const cyberStatDrift = document.getElementById('cyberStatDrift');
+    const cyberStatIntegrity = document.getElementById('cyberStatIntegrity');
+
+    btnCyberScan.addEventListener('click', () => {
+      modalCyber.classList.add('active');
+      cyberTerminalLog.innerHTML = '<div class="cyber-term-line"><span class="cyber-term-time">[SYS_INIT]</span> Initiating heuristic security and drift scan...</div>';
+
+      const secrets = state.diffItems.filter(i => i.isSensitive).length;
+      const drift = state.stats.conflicts + state.stats.missingRight + state.stats.missingLeft;
+
+      cyberStatSecrets.textContent = secrets;
+      cyberStatDrift.textContent = drift;
+      cyberStatIntegrity.textContent = state.stats.syncPercent + '%';
+
+      const steps = [
+        '[SCHEMA_SCAN] Checking key mappings, syntax structure, and formats...',
+        `[DRIFT_DETECT] Identified ${drift} configuration difference(s) between the two files.`,
+        secrets > 0 ? `[ALERT] Detected ${secrets} sensitive credential(s) (passwords, tokens, or auth keys)!` : '[CLEAN] No exposed high-entropy secrets found.',
+        `[ALIGNMENT] Calculated overall configuration alignment at ${state.stats.syncPercent}%.`
+      ];
+
+      steps.forEach((msg, idx) => {
+        setTimeout(() => {
+          const div = document.createElement('div');
+          div.className = 'cyber-term-line';
+          div.innerHTML = `<span class="cyber-term-time">[T+${(idx + 1) * 200}ms]</span> ${msg}`;
+          cyberTerminalLog.appendChild(div);
+          cyberTerminalLog.scrollTop = cyberTerminalLog.scrollHeight;
+        }, (idx + 1) * 250);
+      });
+    });
+
+    btnCloseCyber.addEventListener('click', () => modalCyber.classList.remove('active'));
+    btnCloseCyberBottom.addEventListener('click', () => modalCyber.classList.remove('active'));
+
+    document.getElementById('btnSanitizeSecrets').addEventListener('click', () => {
+      state.diffItems.forEach(item => {
+        if (item.isSensitive) {
+          if (item.leftValue !== null) {
+            textareaLeft.value = applySingleKey(textareaLeft.value, item.key, '********_REDACTED', 'set');
+          }
+          if (item.rightValue !== null) {
+            textareaRight.value = applySingleKey(textareaRight.value, item.key, '********_REDACTED', 'set');
+          }
+        }
+      });
+      recomputeDiff();
+      modalCyber.classList.remove('active');
+      showToast('Redacted all sensitive credentials in both windows');
+    });
+
+    window.addEventListener('click', (e) => {
+      if (e.target === modalMerge) modalMerge.classList.remove('active');
+      if (e.target === modalCyber) modalCyber.classList.remove('active');
+    });
+
+    textareaLeft.value = '';
+    textareaRight.value = '';
+    titleLeft.value = 'Window 1 (Config A)';
+    titleRight.value = 'Window 2 (Config B)';
+    recomputeDiff();
+  </script>
+</body>
+</html>

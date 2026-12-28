@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Commit Tracer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --surface: rgba(255, 255, 255, 0.70); --surface-hover: rgba(255, 255, 255, 0.85); --border: rgba(255, 255, 255, 0.6); --border2: rgba(255, 255, 255, 1);
+  --ink: #0F172A; --muted: #475569; --faint: #64748B; --purple: #9333EA; --purple-lt: rgba(147, 51, 234, 0.08);
+  --sh-glass: 0 8px 32px 0 rgba(147, 51, 234, 0.05); --sh-md: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+  --r: 12px; --r2: 24px; --sans: 'Outfit', sans-serif; --mono: 'JetBrains Mono', monospace; --ease: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.dark-theme {
+  background-color: #020617;
+  color: #F8FAFC;
+  --ink: #F8FAFC;
+  --muted: #94A3B8;
+  --surface: rgba(15, 23, 42, 0.75);
+  --surface-hover: rgba(30, 41, 59, 0.85);
+  --border: rgba(51, 65, 85, 0.8);
+  --border2: rgba(51, 65, 85, 1);
+}
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+body { background-color: #fdf4ff; color: var(--ink); font-family: var(--sans); font-size: 14px; min-height: 100vh; overflow-x: hidden; overflow-y: scroll; padding-bottom: 100px; transition: background-color 0.3s, color 0.3s; }
+
+/* Shared BG */
+.bg-mesh { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; background: linear-gradient(135deg, #fdf4ff 0%, #f3e8ff 50%, #fae8ff 100%); background-size: 200% 200%; animation: bgGradientFlow 15s ease infinite; pointer-events: none; transition: background 0.3s; }
+body.dark-theme .bg-mesh { background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #1e1b4b 100%); }
+@keyframes bgGradientFlow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.flow-wave { position: absolute; filter: blur(80px); opacity: 0.5; border-radius: 50%; animation: flowWaveAnim 25s infinite alternate ease-in-out; transition: background 0.3s; }
+.wave-1 { width: 120vw; height: 70vh; background: #f5d0fe; top: -20vh; left: -10vw; transform-origin: center; }
+.wave-2 { width: 90vw; height: 90vh; background: #d8b4fe; bottom: -20vh; right: -20vw; animation-delay: -7s; animation-duration: 30s; }
+.wave-3 { width: 100vw; height: 60vh; background: #e9d5ff; top: 30vh; left: -20vw; animation-delay: -3s; animation-duration: 20s; }
+body.dark-theme .wave-1 { background: #312e81; }
+body.dark-theme .wave-2 { background: #4c1d95; }
+body.dark-theme .wave-3 { background: #1e3a8a; }
+
+@keyframes flowWaveAnim { 0% { transform: scale(1) rotate(0deg) translate(0, 0); border-radius: 50%; } 33% { transform: scale(1.1) rotate(5deg) translate(3vw, 4vh); border-radius: 40% 60% 50% 50%; } 66% { transform: scale(0.95) rotate(-5deg) translate(-2vw, 8vh); border-radius: 60% 40% 60% 40%; } 100% { transform: scale(1.05) rotate(3deg) translate(0, -3vh); border-radius: 50%; } }
+.particles-container { position: absolute; width: 100%; height: 100%; top: 0; left: 0; }
+.particle { position: absolute; background: #fff; border-radius: 50%; box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.9), 0 0 24px 6px rgba(216, 180, 254, 0.6); animation: floatUp linear infinite; opacity: 0; }
+@keyframes floatUp { 0% { transform: translateY(5vh) scale(0.8); opacity: 0; } 15% { opacity: 1; transform: translateY(-10vh) scale(1); } 85% { opacity: 1; transform: translateY(-80vh) scale(1.2); } 100% { transform: translateY(-100vh) scale(0.8); opacity: 0; } }
+.p1 { width: 4px; height: 4px; left: 15%; bottom: -5%; animation-duration: 18s; animation-delay: 0s; } .p2 { width: 7px; height: 7px; left: 35%; bottom: -10%; animation-duration: 25s; animation-delay: 5s; } .p3 { width: 3px; height: 3px; left: 55%; bottom: -5%; animation-duration: 20s; animation-delay: 2s; } .p4 { width: 6px; height: 6px; left: 75%; bottom: -15%; animation-duration: 22s; animation-delay: 8s; } .p5 { width: 5px; height: 5px; left: 85%; bottom: -5%; animation-duration: 28s; animation-delay: 1s; } .p6 { width: 8px; height: 8px; left: 10%; bottom: -20%; animation-duration: 24s; animation-delay: 12s; } .p7 { width: 3px; height: 3px; left: 45%; bottom: -10%; animation-duration: 19s; animation-delay: 15s; } .p8 { width: 5px; height: 5px; left: 65%; bottom: -5%; animation-duration: 26s; animation-delay: 7s; } .p9 { width: 4px; height: 4px; left: 90%; bottom: -15%; animation-duration: 21s; animation-delay: 10s; } .p10 { width: 6px; height: 6px; left: 25%; bottom: -5%; animation-duration: 27s; animation-delay: 18s; }
+
+/* PREMIUM PAGE TRANSITION */
+#page-transition {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+  z-index: 999999; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.pt-panel {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  transform: translateY(100%);
+  will-change: transform;
+}
+.pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+.pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+.pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+
+.pt-logo {
+   position: relative; z-index: 10;
+   display: flex; align-items: center; gap: 16px;
+   font-family: 'Outfit', sans-serif; font-size: 48px; font-weight: 800; color: #fff;
+   letter-spacing: 0.15em; text-transform: uppercase;
+   opacity: 0; transform: scale(0.9);
+   transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pt-logo em { color: transparent; font-style: normal; background: linear-gradient(135deg, #e9d5ff, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(168, 85, 247, 0.4); }
+
+#page-transition.is-loading { pointer-events: all; }
+#page-transition.is-loading .pt-panel { transform: translateY(0); transition: none; }
+#page-transition.is-loading .pt-logo { opacity: 1; transform: scale(1); transition: none; }
+
+#page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-loaded .pt-logo { opacity: 0; transform: scale(1.1); transition: opacity 0.3s ease, transform 0.4s ease; }
+
+#page-transition.is-leaving { pointer-events: all; }
+#page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-leaving .pt-logo { opacity: 1; transform: scale(1); transition: opacity 0.3s ease 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s; }
+
+/* ── Inline Cortex Back Button ── */
+.cortex-back-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface-solid, #fff); padding: 8px 16px; border-radius: 100px; border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.05); color: var(--ink); text-decoration: none; font-family: var(--sans, 'Outfit', sans-serif); font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0; }
+body.dark-theme .cortex-back-btn { background: rgba(30,41,59,0.9); border-color: rgba(51,65,85,1); color: #fff; }
+.cortex-back-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(147, 51, 234, 0.2); color: var(--purple, #9333EA); border-color: var(--purple, #9333EA); }
+
+/* Components */
+header { position: sticky; top:0; z-index:100; background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(24px); border-bottom: 1px solid var(--border); box-shadow: var(--sh-glass); transition: background 0.3s; }
+body.dark-theme header { background: rgba(2, 6, 23, 0.6); }
+.hdr { max-width:1440px; margin:0 auto; padding: 0 40px; height:80px; display:flex; align-items:center; gap:24px; }
+.hdr-title { font-size: 28px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 10px; }
+.hdr-title em { color: var(--purple); font-style:normal; font-weight: 400; }
+
+.theme-toggle { margin-left: auto; background: var(--surface-hover); border: 1px solid var(--border); color: var(--ink); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; box-shadow: var(--sh-md); }
+.theme-toggle:hover { transform: scale(1.1) rotate(15deg); color: var(--purple); border-color: var(--purple); }
+
+main { max-width:1440px; margin: 40px auto; padding: 0 40px; display: grid; gap: 24px; }
+.intro-text { text-align: center; margin-bottom: 10px; padding: 0 20px; }
+.intro-text h1 { font-size: 28px; font-weight: 700; margin-bottom: 12px; }
+.glass-panel { background: var(--surface); backdrop-filter: blur(24px); border: 1px solid var(--border); box-shadow: var(--sh-glass); border-radius: var(--r2); padding: 40px; transition: background 0.3s; }
+.upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.dropzone { border: 2px dashed rgba(168, 85, 247, 0.3); border-radius: 16px; padding: 40px 20px; text-align: center; cursor: pointer; background: rgba(255,255,255,0.4); transition: all 0.3s;}
+body.dark-theme .dropzone { background: rgba(30, 41, 59, 0.4); }
+.dropzone:hover { background: var(--surface-hover); transform: translateY(-4px); }
+.dz-icon { font-size:28px; margin-bottom:10px; }
+.drop-title { font-size: 18px; font-weight: 700; }
+input[type="file"] { display: none; }
+.dashboard { display: none; grid-template-columns: 1fr 1.5fr; gap: 24px; }
+
+/* Table specific fixes */
+.table-wrap { padding:0; overflow-y:auto; max-height: 650px; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th { padding: 20px 24px; font-size: 12px; color: var(--muted); position: sticky; top: 0; background: rgba(255,255,255,0.9); z-index: 10;}
+body.dark-theme th { background: rgba(15, 23, 42, 0.95); }
+td { padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.5); cursor: pointer; transition: background 0.2s;}
+body.dark-theme td { border-bottom: 1px solid rgba(255,255,255,0.05); }
+tr:hover td { background: #fff; }
+body.dark-theme tr:hover td { background: #1e293b; }
+
+/* Force timestamp no-wrap */
+th:nth-child(2), td.c-time {
+    white-space: nowrap !important;
+}
+.c-id { font-family: var(--mono); font-weight: 700; color: var(--purple); width: 40px;}
+.c-time { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--muted); }
+.c-user { font-weight: 700; color: var(--ink);}
+
+/* Premium Terminal Wrapper & Device Badge */
+.terminal-wrapper { display: flex; flex-direction: column; height: 100%; }
+.target-device-badge {
+    font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--muted);
+    background: var(--surface); padding: 10px 18px; border-radius: 12px;
+    border: 1px solid var(--border); box-shadow: var(--sh-glass); display: inline-flex;
+    align-items: center; gap: 8px; width: fit-content; margin-bottom: 16px;
+}
+body.dark-theme .target-device-badge { background: rgba(30,41,59,0.5); }
+
+/* Premium Terminal Output */
+.terminal { 
+    background: linear-gradient(180deg, #0f172a 0%, #020617 100%); 
+    border-radius: 16px; 
+    padding: 24px; 
+    color: #E2E8F0; 
+    height: 650px; 
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1); 
+    border: 1px solid rgba(255,255,255,0.05);
+}
+.term-header { 
+    display: flex; align-items: center; gap: 10px; margin-bottom: 20px; 
+    border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 16px; flex-shrink: 0;
+}
+.term-dot { width: 12px; height: 12px; border-radius: 50%; }
+.term-dot.r { background: #EF4444; } .term-dot.y { background: #F59E0B; } .term-dot.g { background: #10B981; }
+.term-title { color: #94A3B8; font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: 0.05em; margin-left: auto; text-transform: uppercase;}
+
+.copy-btn {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    color: #f8fafc; font-family: var(--sans); font-size: 12px; font-weight: 600;
+    padding: 4px 12px; border-radius: 6px; cursor: pointer; transition: all 0.2s;
+    margin-left: 16px;
+}
+.copy-btn:hover { background: rgba(255,255,255,0.2); }
+.copy-btn:active { transform: scale(0.95); }
+
+.term-body { 
+    font-family: var(--mono); font-size: 13px; color: #E2E8F0; line-height: 1.6; 
+    overflow-y: auto; flex: 1; padding-right: 10px;
+}
+.term-body::-webkit-scrollbar { width: 8px; }
+.term-body::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px;}
+.term-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+.term-body::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
+
+/* Command Line Styling */
+.cmd-meta {
+    display: flex; gap: 12px; background: rgba(255,255,255,0.03);
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 20px;
+    border: 1px solid rgba(255,255,255,0.05);
+}
+.meta-item { display: flex; align-items: center; gap: 8px; color: #94a3b8; }
+.meta-label { font-family: var(--sans); font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em; font-size: 10px; background: rgba(0,0,0,0.4); padding: 3px 6px; border-radius: 4px;}
+
+.cmd-line { 
+    display: flex; margin-bottom: 6px; padding: 8px 12px;
+    background: rgba(255,255,255,0.02); border-radius: 6px;
+    border-left: 3px solid #334155; transition: background 0.2s;
+}
+.cmd-line:hover { background: rgba(255,255,255,0.04); }
+.cmd-line.set { border-left-color: #38bdf8; }
+.cmd-line.delete { border-left-color: #f43f5e; }
+.cmd-line.commit { border-left-color: #c084fc; background: rgba(192, 132, 252, 0.05); }
+
+.cmd-prompt { color: #10B981; margin-right: 12px; user-select: none; font-weight: 500; white-space: nowrap;}
+.cmd-text { font-weight: 500; word-break: break-all;}
+.cmd-error-note { color: #EF4444; font-size: 13px; margin: 8px 0 16px 0; font-weight: 500; }
+
+.loading-container { display: none; flex-direction: column; gap: 12px; margin-top: 24px; padding: 20px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(168, 85, 247, 0.2); border-radius: 16px; transition: background 0.3s; }
+body.dark-theme .loading-container { background: rgba(15, 23, 42, 0.6); }
+.loading-header { display: flex; justify-content: space-between; align-items: center; }
+.loading-text { font-family: var(--mono); font-weight: 600; color: var(--purple); }
+.loading-bar-bg { width: 100%; height: 8px; background: var(--purple-lt); border-radius: 100px; overflow: hidden; }
+.loading-bar-fill { height: 100%; width: 0%; background: var(--purple); transition: width 0.3s; }
+</style>
+</head>
+<body>
+
+<svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Hexagon C Logo Gradients -->
+    <linearGradient id="rib1" x1="0%" y1="100%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+    <linearGradient id="rib2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+    <linearGradient id="rib3" x1="100%" y1="100%" x2="0%" y2="0%"> <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="c-core" x1="0%" y1="0%" x2="0%" y2="100%"> <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  </defs>
+</svg>
+
+<div id="page-transition" class="is-loading">
+  <div class="pt-panel pt-panel-3"></div>
+  <div class="pt-panel pt-panel-2"></div>
+  <div class="pt-panel pt-panel-1"></div>
+  <div class="pt-logo">
+      <svg viewBox="0 0 100 100" style="width: 56px; height: 56px; overflow: visible; filter: drop-shadow(0 0 10px rgba(56,189,248,0.5));">
+        <path d="M 11,27.5 L 50,5 L 89,27.5 L 76,35 L 50,20 L 24,35 Z" fill="url(#rib2)"/>
+        <path d="M 89,27.5 L 89,72.5 L 50,95 L 50,80 L 76,65 L 76,35 Z" fill="url(#rib3)"/>
+        <path d="M 50,95 L 11,72.5 L 11,27.5 L 24,35 L 24,65 L 50,80 Z" fill="url(#rib1)"/>
+        <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="#020617" />
+        <path d="M 68,38 L 50,27 L 32,38 L 32,62 L 50,73 L 68,62" fill="none" stroke="url(#c-core)" stroke-width="10" stroke-linejoin="miter" stroke-linecap="square" filter="drop-shadow(0 0 5px rgba(56,189,248,0.8))"/>
+      </svg>
+      Cortex <em>Core</em>
+  </div>
+</div>
+
+<div class="bg-mesh">
+  <div class="flow-wave wave-1"></div>
+  <div class="flow-wave wave-2"></div>
+  <div class="flow-wave wave-3"></div>
+  <div class="particles-container">
+     <div class="particle p1"></div><div class="particle p2"></div>
+     <div class="particle p3"></div><div class="particle p4"></div>
+     <div class="particle p5"></div>
+  </div>
+</div>
+
+<header>
+  <div class="hdr">
+    <a href="#" onclick="goBackToCore(event)" class="cortex-back-btn" title="Return to Cortex Core">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+    </a>
+    <div style="width:1px; height:32px; background:var(--border); margin: 0 8px;"></div>
+    
+    <div class="hdr-title" style="flex: 1;">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <polyline points="4 17 10 11 4 5"></polyline>
+        <line x1="12" y1="19" x2="20" y2="19"></line>
+      </svg>
+      Commit <em>Tracer</em>
+    </div>
+    
+    <!-- Theme Toggle Button -->
+    <div class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode">
+      <svg id="themeIconSun" style="display:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      <svg id="themeIconMoon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+    </div>
+  </div>
+</header>
+
+<main>
+  
+  <div class="intro-text">
+    <h1>Configuration Sequence Tracer</h1>
+    <p>Upload your RSI and Var Logs to automatically trace and reconstruct the exact CLI command sequences associated with any system commit, intelligently capturing commands even across multiple config-mode exits or failed commit attempts.</p>
+  </div>
+
+  <div class="glass-panel">
+    <div class="upload-grid">
+      <div class="dropzone" id="drop-rsi" onclick="document.getElementById('file-rsi').click()">
+        <div class="dz-icon">📄</div>
+        <div class="drop-title">1. Upload RSI File</div>
+        <div class="drop-sub" style="color:var(--muted); font-size:13px; font-family:var(--mono);">Extracts 'show system commit'</div>
+        <input type="file" id="file-rsi" accept=".txt,.log">
+      </div>
+      <div class="dropzone" id="drop-var" onclick="document.getElementById('file-var').click()">
+        <div class="dz-icon">📦</div>
+        <div class="drop-title">2. Upload Var Logs Archive</div>
+        <div class="drop-sub" style="color:var(--muted); font-size:13px; font-family:var(--mono);">Parses interactive-commands (.tgz)</div>
+        <input type="file" id="file-var" accept=".tgz,.tar.gz">
+      </div>
+    </div>
+    
+    <div class="loading-container" id="loading-box">
+      <div class="loading-header">
+        <div class="loading-text" id="loading-msg">Initializing...</div>
+        <div class="loading-pct" id="loading-pct" style="font-weight:bold;">0%</div>
+      </div>
+      <div class="loading-bar-bg">
+        <div class="loading-bar-fill" id="loading-progress"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dashboard" id="dashboard">
+    <div class="glass-panel table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Timestamp</th><th>User</th><th>Comment</th></tr>
+        </thead>
+        <tbody id="commit-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="terminal-wrapper">
+        <div class="target-device-badge" id="device-badge" style="display:none;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+            Target Device: <span id="device-hostname" style="color:var(--purple); font-weight:700; margin-left:4px;">Awaiting RSI...</span>
+        </div>
+        <div class="terminal">
+          <div class="term-header">
+            <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
+            <div class="term-title" id="term-title">Select a commit</div>
+            <button class="copy-btn" onclick="copyTerminal()" id="copy-btn">Copy</button>
+          </div>
+          <div id="term-body" class="term-body">
+            <span style="color:#64748B;">Waiting for commit selection to rebuild sequence...</span>
+          </div>
+        </div>
+    </div>
+  </div>
+</main>
+
+<script>
+window.addEventListener('load', () => { 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.classList.add('is-loaded');
+      pt.classList.remove('is-loading');
+      setTimeout(() => { pt.style.display = 'none'; }, 1000); 
+  }
+});
+
+function goBackToCore(e) { 
+  e.preventDefault(); 
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+      pt.style.display = 'flex';
+      void pt.offsetWidth;
+      pt.classList.remove('is-loaded');
+      pt.classList.add('is-leaving'); 
+      setTimeout(() => { 
+        if(window.history.length > 1) { window.history.back(); } 
+        else { window.location.href = 'index.html'; }
+      }, 900); 
+  } else {
+      if(window.history.length > 1) { window.history.back(); } 
+      else { window.location.href = 'index.html'; }
+  }
+}
+
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    const pt = document.getElementById('page-transition');
+    if(pt) {
+        pt.style.display = 'flex';
+        pt.classList.remove('is-leaving');
+        pt.classList.add('is-loaded');
+        setTimeout(() => { pt.style.display = 'none'; }, 1000);
+    }
+  }
+});
+
+// Theme Toggle Logic
+function toggleTheme() {
+  const isDark = document.body.classList.toggle('dark-theme');
+  const sun = document.getElementById('themeIconSun');
+  const moon = document.getElementById('themeIconMoon');
+  if (sun && moon) {
+    sun.style.display = isDark ? 'block' : 'none';
+    moon.style.display = isDark ? 'none' : 'block';
+  }
+}
+
+function copyTerminal() {
+    const lines = Array.from(document.querySelectorAll('.cmd-text')).map(el => el.textContent);
+    if(lines.length === 0) return;
+    navigator.clipboard.writeText(lines.join('\n'));
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 2000);
+}
+
+let rsiCommits = [];
+let interactiveLogs = []; 
+let currentHostname = "Router"; // Default hostname
+
+const loadingBox = document.getElementById('loading-box');
+const loadingMsg = document.getElementById('loading-msg');
+const loadingPct = document.getElementById('loading-pct');
+const loadingProgress = document.getElementById('loading-progress');
+const dashboardEl = document.getElementById('dashboard');
+
+function updateStatus(msg, progress = null, isError = false) {
+  loadingBox.style.display = 'flex';
+  loadingMsg.textContent = msg;
+
+  if (isError) {
+    loadingBox.style.borderColor = 'rgba(225,29,72,0.3)';
+    loadingMsg.style.color = '#E11D48';
+    loadingPct.style.display = 'none';
+    loadingProgress.style.background = '#E11D48';
+    loadingProgress.style.width = '100%';
+  } else {
+    loadingBox.style.borderColor = 'rgba(168, 85, 247, 0.2)';
+    loadingMsg.style.color = 'var(--purple)';
+    loadingPct.style.display = 'block';
+    loadingProgress.style.background = 'linear-gradient(90deg, #d8b4fe, #a855f7, #7e22ce, #a855f7)';
+    
+    if (progress !== null) {
+      loadingPct.textContent = Math.round(progress) + '%';
+      loadingProgress.style.width = progress + '%';
+    }
+    
+    if (progress === 100) {
+      loadingMsg.style.color = 'var(--green)';
+      loadingProgress.style.background = 'var(--green)';
+    }
+  }
+}
+
+// RSI Processing - Line by Line
+document.getElementById('file-rsi').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  
+  updateStatus(`Reading RSI: ${file.name}...`, 25);
+  
+  setTimeout(async () => {
+    try {
+        const text = await file.text();
+        updateStatus(`Scanning RSI line-by-line for commits...`, 60);
+        
+        // Extract Hostname
+        let hMatch = text.match(/^Hostname:\s+(\S+)/m);
+        if(!hMatch) hMatch = text.match(/^\S+@(\S+)> show/m); // fallback to prompt
+        if(hMatch) {
+            currentHostname = hMatch[1];
+            document.getElementById('device-hostname').textContent = currentHostname;
+            document.getElementById('device-badge').style.display = 'inline-flex';
+        }
+        
+        const lines = text.split('\n');
+        let inCommitBlock = false;
+        let currentCommit = null;
+        rsiCommits = [];
+
+        for(let i=0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            
+            if (line.includes('show system commit')) {
+                inCommitBlock = true;
+                continue;
+            }
+
+            if (inCommitBlock) {
+                if ((line.includes('@') && line.includes('>')) || line.startsWith('show ') || line.startsWith('node0:')) {
+                    if (rsiCommits.length > 0) break;
+                }
+
+                // Regex updated: \S+ ensures timezones like "-03" or "CEST" or "UTC" are matched correctly
+                const regex = /^(\d+)\s+([\d-]+\s+[\d:]+\s+\S+)\s+by\s+(\S+)\s+via\s+(\S+)(?:\s+(.*))?/;
+                const match = line.match(regex);
+                
+                if (match) {
+                    if(currentCommit) rsiCommits.push(currentCommit);
+                    currentCommit = {
+                        id: match[1], 
+                        date: match[2], 
+                        user: match[3], 
+                        client: match[4], 
+                        comment: match[5] ? match[5].trim() : ''
+                    };
+                } else if (currentCommit && line.length > 0) {
+                    currentCommit.comment += (currentCommit.comment ? ' ' : '') + line;
+                }
+            }
+        }
+        
+        if (currentCommit) rsiCommits.push(currentCommit);
+        
+        if (rsiCommits.length > 0) {
+            updateStatus(`Successfully parsed ${rsiCommits.length} commits from RSI.`, 100);
+            const dropzone = document.getElementById('drop-rsi');
+            dropzone.style.borderColor = 'var(--green)';
+            dropzone.style.background = 'rgba(16, 185, 129, 0.05)';
+            dropzone.querySelector('.drop-title').innerHTML = 'RSI Parsed ✓';
+            dropzone.querySelector('.drop-title').style.color = 'var(--green)';
+            checkReady();
+        } else {
+            updateStatus('Error: Could not find "show system commit" data in RSI.', null, true);
+        }
+    } catch(err) {
+        updateStatus('Error reading RSI: ' + err.message, null, true);
+    }
+  }, 300);
+});
+
+// Var Log Processing
+document.getElementById('file-var').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  
+  updateStatus(`Decompressing root archive: ${file.name}...`, 10);
+  
+  try {
+    const buf = await file.arrayBuffer();
+    const tarData = pako.inflate(new Uint8Array(buf));
+    
+    updateStatus(`Extracting interactive-commands (.tgz) files...`, 30);
+    
+    setTimeout(() => {
+      const files = parseTar(tarData).filter(f => f.name.includes('interactive-commands'));
+      
+      files.sort((a,b) => {
+        const getNum = n => { const m = n.match(/\.(\d+)(?:\.gz)?$/); return m ? parseInt(m[1]) : -1; };
+        return getNum(b.name) - getNum(a.name);
+      });
+
+      const dec = new TextDecoder('utf-8');
+      interactiveLogs = [];
+      let processed = 0;
+
+      function processNextFile() {
+        if (processed >= files.length) {
+          updateStatus(`Successfully loaded ${interactiveLogs.length} interactive log lines.`, 100);
+          const dropzone = document.getElementById('drop-var');
+          dropzone.style.borderColor = 'var(--green)';
+          dropzone.style.background = 'rgba(16, 185, 129, 0.05)';
+          dropzone.querySelector('.drop-title').innerHTML = 'Var Logs Ready ✓';
+          dropzone.querySelector('.drop-title').style.color = 'var(--green)';
+          checkReady();
+          return;
+        }
+
+        const f = files[processed];
+        let content = '';
+        if(f.name.endsWith('.gz')) {
+          try { content = dec.decode(pako.inflate(f.rawBytes)); } catch(e){}
+        } else {
+          content = dec.decode(f.rawBytes);
+        }
+        
+        const lines = content.split('\n');
+        for(const line of lines) {
+          const match = line.match(/^(\w{3}\s+\d{1,2}\s+[\d:.]+)\s+\S+\s+mgd\[(\d+)\]:\s+(.*)$/);
+          if(match) {
+            interactiveLogs.push({ ts: match[1], pid: match[2], msg: match[3] });
+          }
+        }
+        
+        processed++;
+        const pct = 30 + Math.floor((processed / files.length) * 60);
+        updateStatus(`Scanning file ${processed} of ${files.length}...`, pct);
+        
+        setTimeout(processNextFile, 0);
+      }
+
+      processNextFile();
+      
+    }, 100);
+
+  } catch(err) {
+    updateStatus('Error processing var logs: ' + err.message, null, true);
+  }
+});
+
+
+function checkReady() {
+  if(rsiCommits.length > 0 && interactiveLogs.length > 0) {
+    renderCommits();
+    setTimeout(() => {
+      loadingMsg.textContent = 'Ready! Select a commit from the table to analyze.';
+    }, 800);
+    dashboardEl.style.display = 'grid';
+  }
+}
+
+function renderCommits() {
+  const tbody = document.getElementById('commit-tbody');
+  tbody.innerHTML = '';
+  rsiCommits.forEach(c => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="c-id">${c.id}</td><td class="c-time">${c.date}</td><td class="c-user">${c.user}</td><td style="color:var(--muted)">${c.comment}</td>`;
+    tr.onclick = () => {
+      document.querySelectorAll('#commit-tbody tr').forEach(row => row.classList.remove('selected'));
+      tr.classList.add('selected');
+      analyzeCommit(c);
+    };
+    tbody.appendChild(tr);
+  });
+}
+
+function analyzeCommit(commit) {
+  document.getElementById('term-title').textContent = `Commit ${commit.id} Analysis`;
+  const tBody = document.getElementById('term-body');
+  tBody.innerHTML = '<span style="color:#A855F7">Calculating time-weighted correlations to find target PID...</span>';
+  
+  setTimeout(() => {
+    
+    // Ignore timezone identifier (\S+) to safely create local timestamps for relative math
+    const rsiMatch = commit.date.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/);
+    let rsiTime = 0;
+    let rsiYear = new Date().getFullYear().toString();
+    if (rsiMatch) {
+      rsiTime = new Date(`${rsiMatch[1]}-${rsiMatch[2]}-${rsiMatch[3]}T${rsiMatch[4]}`).getTime();
+      rsiYear = rsiMatch[1];
+    }
+
+    let targetPid = null;
+    let commitEndIndex = -1;
+    let minDiff = Infinity;
+    
+    for(let i = interactiveLogs.length - 1; i >= 0; i--) {
+      const log = interactiveLogs[i];
+      
+      const isSystemCommit = log.msg.includes('UI_COMMIT: User') && log.msg.includes(`'${commit.user}'`);
+      const isTypedCommit = log.msg.includes('UI_CMDLINE_READ_LINE') && log.msg.includes(`'${commit.user}'`) && log.msg.includes("command 'commit");
+
+      if (isSystemCommit || isTypedCommit) {
+        const logTime = new Date(`${log.ts} ${rsiYear}`).getTime();
+        const diff = Math.abs(rsiTime - logTime);
+        
+        if (diff < 1200000) { 
+           const cComment = commit.comment.trim();
+           let isPerfectMatch = false;
+
+           if (cComment && log.msg.includes(cComment)) isPerfectMatch = true;
+           if (!cComment) isPerfectMatch = true;
+           
+           const weightedDiff = isPerfectMatch ? diff : diff + 600000; 
+
+           if (weightedDiff < minDiff) {
+             minDiff = weightedDiff;
+             targetPid = log.pid;
+             commitEndIndex = i;
+           }
+        }
+      }
+    }
+
+    if(!targetPid) {
+      tBody.innerHTML = `
+        <div class="cmd-meta" style="border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.05);">
+            <div class="meta-item"><span class="meta-label" style="background:#EF4444; color:#fff;">ERROR</span></div>
+            <div class="meta-item" style="color:#f8fafc; font-size:13px;">Missing Interactive Logs for Timestamp</div>
+        </div>
+        <div class="cmd-error-note">The uploaded <b>var logs</b> archive does not contain interactive commands covering the commit at <b style="color:#38bdf8">${commit.date}</b>.</div>
+        <div class="cmd-error-note" style="color:#94a3b8; font-weight:400; margin-top: -8px;">Please ensure the <b>.tgz</b> archive includes older rotated interactive-commands logs that extend back to this specific time.</div>
+      `;
+      return;
+    }
+
+    let commands = [];
+    let configFound = false;
+    let seenCurrentCommitCmd = false;
+
+    for(let i = commitEndIndex; i >= 0; i--) {
+      const log = interactiveLogs[i];
+      if(log.pid !== targetPid) continue;
+
+      // Stop only if we hit the true start of the entire login session
+      if(log.msg.includes('UI_LOGIN_EVENT')) { configFound = true; break; }
+
+      if(log.msg.includes('UI_CMDLINE_READ_LINE')) {
+        const cmdMatch = log.msg.match(/command '(.*?)'/);
+        if(cmdMatch) {
+          let rawCmd = cmdMatch[1].trim();
+          
+          let isCheckOrDiff = /^commit\s+(check|diff)/i.test(rawCmd);
+          let isRealCommit = rawCmd.startsWith('commit') && !isCheckOrDiff;
+          
+          if (isRealCommit) {
+             if (!seenCurrentCommitCmd) {
+                 commands.unshift({ type: 'cmd', text: rawCmd });
+                 seenCurrentCommitCmd = true;
+             } else {
+                 let commitFailed = false;
+                 
+                 for(let j = i + 1; j <= commitEndIndex; j++) {
+                    if (interactiveLogs[j].pid !== targetPid) continue;
+                    
+                    if (interactiveLogs[j].msg.includes('Commit failed')) {
+                       commitFailed = true;
+                       break;
+                    }
+                    if (interactiveLogs[j].msg.includes('UI_CMDLINE_READ_LINE') || interactiveLogs[j].msg.includes('commit complete') || interactiveLogs[j].msg.includes('UI_COMMIT_COMPLETED')) {
+                       break;
+                    }
+                 }
+                 
+                 if (!commitFailed) {
+                    configFound = true; break; 
+                 } else {
+                    commands.unshift({ type: 'note', text: 'Previous commit attempt failed here' });
+                    commands.unshift({ type: 'cmd', text: rawCmd });
+                 }
+             }
+          } 
+          else if (isCheckOrDiff) {
+              // It's just a check/diff, log it and keep scanning backwards
+              commands.unshift({ type: 'cmd', text: rawCmd });
+          }
+          else if (rawCmd.startsWith('rollback')) {
+             // Rollback clears uncommitted changes, stop scanning before it
+             commands.unshift({ type: 'cmd', text: rawCmd });
+             commands.unshift({ type: 'note', text: 'Candidate config overridden by rollback' });
+             configFound = true; break;
+          }
+          else {
+              if(!rawCmd.startsWith('show ') && !rawCmd.startsWith('run ') && !rawCmd.startsWith('ping ') && !rawCmd.startsWith('monitor ')) {
+                 commands.unshift({ type: 'cmd', text: rawCmd });
+              }
+          }
+        }
+      }
+    }
+
+    let html = `
+      <div class="cmd-meta">
+         <div class="meta-item"><span class="meta-label">USER</span> ${commit.user}</div>
+         <div class="meta-item"><span class="meta-label">PID</span> mgd[${targetPid}]</div>
+      </div>
+    `;
+    
+    if(!configFound) {
+      html += `
+        <div class="cmd-error-note" style="color:#F59E0B">
+            <span style="margin-right:8px;">⚠</span> Warning: Reached log start before identifying session boundary. Session likely started in a rotated archive.
+        </div>`;
+    }
+
+    commands.forEach((item) => {
+      if (item.type === 'note') {
+         html += `
+            <div class="cmd-error-note">
+                <span style="margin-right:8px;">⚠</span> ${item.text}
+            </div>`;
+      } else {
+        let typeClass = '';
+        let textColor = '#F8FAFC';
+        
+        if(item.text.startsWith('set ')) { typeClass = 'set'; textColor = '#38BDF8'; }
+        if(item.text.startsWith('delete ')) { typeClass = 'delete'; textColor = '#F43F5E'; }
+        if(item.text.startsWith('commit')) { typeClass = 'commit'; textColor = '#C084FC'; }
+        
+        html += `<div class="cmd-line ${typeClass}">
+                   <span class="cmd-prompt">${commit.user}@${currentHostname}&gt;</span>
+                   <span class="cmd-text" style="color: ${textColor}">${item.text}</span>
+                 </div>`;
+      }
+    });
+    
+    tBody.innerHTML = html;
+  }, 100);
+}
+
+function parseTar(bytes) {
+  const files = []; let offset = 0;
+  const dec = new TextDecoder('utf-8');
+  while (offset + 512 <= bytes.length) {
+    const hdr = bytes.slice(offset, offset + 512);
+    if (hdr.every(b => b === 0)) { offset += 512; continue; }
+    const name = dec.decode(hdr.slice(0, 100)).replace(/\0+$/, '').trim();
+    const prefix = dec.decode(hdr.slice(345, 500)).replace(/\0+$/, '').trim();
+    const full = prefix ? prefix + '/' + name : name;
+    const size = parseInt(dec.decode(hdr.slice(124, 136)).replace(/\0+$/, ''), 8) || 0;
+    const typeflg = String.fromCharCode(hdr[156]);
+    offset += 512;
+    if ((typeflg === '0' || typeflg === '\0' || typeflg === '') && size > 0)
+      files.push({ name: full, size, rawBytes: bytes.slice(offset, offset + size) });
+    offset += Math.ceil(size / 512) * 512;
+  }
+  return files;
+}
+</script>
+</body>
+</html>

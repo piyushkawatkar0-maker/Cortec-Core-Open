@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Analyzer - Elite Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* LIGHT MODE (Default) */
+  --bg: #F4F7FA; --surface: rgba(255, 255, 255, 0.85); --surface-solid: #FFFFFF; --surface-hover: #FAFAFA;
+  --border: rgba(203, 213, 225, 0.8); --ink: #0F172A; --ink-muted: #64748B;
+  --purple: #7C3AED; --purple-glow: rgba(124, 58, 237, 0.15); --purple-lt: #F3E8FF;
+  --green: #10B981; --green-bg: #D1FAE5; --red: #EF4444; --red-bg: #FEE2E2;
+  --amber: #F59E0B; --amber-bg: #FEF3C7;
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.08); --sh-lift: 0 20px 40px -10px rgba(124, 58, 237, 0.15);
+  --r: 20px; --sans: 'Outfit', sans-serif; --mono: 'JetBrains Mono', monospace;
+}
+
+body.dark-theme {
+  /* NOC DARK MODE */
+  --bg: #020617; --surface: rgba(15, 23, 42, 0.75); --surface-solid: #0F172A; --surface-hover: #1E293B;
+  --border: rgba(51, 65, 85, 0.8); --ink: #F8FAFC; --ink-muted: #94A3B8;
+  --purple: #0EA5E9; --purple-glow: rgba(14, 165, 233, 0.15); --purple-lt: rgba(14, 165, 233, 0.1);
+  --green-bg: rgba(16, 185, 129, 0.1); --red-bg: rgba(239, 68, 68, 0.1); --amber-bg: rgba(245, 158, 11, 0.1);
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.5); --sh-lift: 0 20px 40px -10px rgba(14, 165, 233, 0.2);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background-color: var(--bg); color: var(--ink); font-family: var(--sans); padding: 40px; min-height: 100vh; overflow-x: hidden; transition: background-color 0.4s ease, color 0.4s ease; }
+
+/* ── Premium Cinematic Transition ── */
+#page-transition {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+  z-index: 999999; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.pt-panel {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  transform: translateY(100%); will-change: transform;
+}
+.pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+.pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+.pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+
+.pt-logo {
+   position: relative; z-index: 10;
+   display: flex; align-items: center; gap: 16px;
+   font-family: var(--sans); font-size: 48px; font-weight: 800; color: #fff;
+   letter-spacing: 0.15em; text-transform: uppercase;
+   opacity: 0; transform: scale(0.9);
+   transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pt-logo em { color: transparent; font-style: normal; background: linear-gradient(135deg, #e9d5ff, #a855f7, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 30px rgba(168, 85, 247, 0.4); }
+
+#page-transition.is-loading { pointer-events: all; }
+#page-transition.is-loading .pt-panel { transform: translateY(0); transition: none; }
+#page-transition.is-loading .pt-logo { opacity: 1; transform: scale(1); transition: none; }
+
+#page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-loaded .pt-logo { opacity: 0; transform: scale(1.1); transition: opacity 0.3s ease, transform 0.4s ease; }
+
+#page-transition.is-leaving { pointer-events: all; }
+#page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-leaving .pt-logo { opacity: 1; transform: scale(1); transition: opacity 0.3s ease 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s; }
+
+/* Background Flow */
+.bg-mesh { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; transition: all 0.4s ease; background: radial-gradient(circle at 15% 50%, var(--purple-glow), transparent 40%), radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.06), transparent 40%), radial-gradient(circle at 50% 80%, rgba(59, 130, 246, 0.06), transparent 40%); background-size: 200% 200%; animation: ambientShift 20s ease-in-out infinite alternate; }
+@keyframes ambientShift { 0% { background-position: 0% 50%; transform: scale(1); } 100% { background-position: 100% 50%; transform: scale(1.05); } }
+
+/* ── Inline Cortex Back Button ── */
+.cortex-back-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--surface-solid, #fff); padding: 8px 16px; border-radius: 100px;
+  border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  color: var(--ink); text-decoration: none; font-family: var(--sans, 'Outfit', sans-serif); font-weight: 700; font-size: 14px;
+  cursor: pointer; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0;
+}
+body.dark-theme .cortex-back-btn { background: rgba(30,41,59,0.9); border-color: rgba(51,65,85,1); color: #fff; }
+.cortex-back-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px var(--purple-glow); color: var(--purple); border-color: var(--purple); }
+
+/* Header & Typography */
+header { margin-bottom: 32px; border-bottom: 1px solid var(--border); padding-bottom: 16px; display: flex; align-items: center; justify-content: space-between; transition: border-color 0.4s; }
+h1 { font-size: 34px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; display: flex; align-items: center; gap: 12px; transition: color 0.4s; cursor: pointer; }
+h1 em { background: linear-gradient(135deg, var(--purple), #3B82F6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-style: normal; }
+#current-tool-header { font-size: 22px; font-weight: 500; color: var(--ink-muted); margin-left: 8px; transition: opacity 0.3s; opacity: 0; }
+.header-controls { display: flex; align-items: center; gap: 16px; }
+.header-badge { font-family: var(--mono); font-size: 11px; padding: 6px 12px; background: var(--purple-lt); border: 1px solid var(--purple-glow); color: var(--purple); border-radius: 100px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; transition: all 0.4s;}
+.theme-toggle { background: var(--surface-solid); border: 1px solid var(--border); color: var(--ink); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+.theme-toggle:hover { transform: rotate(15deg) scale(1.1); border-color: var(--purple); color: var(--purple); }
+
+.app-layout { display: none; grid-template-columns: 350px 1fr; gap: 32px; align-items: start; animation: fadeSlideUp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.sidebar-sticky { position: sticky; top: 40px; z-index: 100;} 
+
+.panel { background: var(--surface); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); border: 1px solid var(--border); border-radius: var(--r); padding: 24px; box-shadow: var(--sh-glass); transition: all 0.4s; }
+
+/* Sub-section Inner Back Button */
+.btn-back { background: var(--surface-solid); border: 2px solid var(--border); color: var(--ink); font-family: var(--sans); font-weight: 800; font-size: 15px; padding: 16px 24px; border-radius: 12px; cursor: pointer; margin-bottom: 28px; display: flex; align-items: center; justify-content: center; gap: 12px; transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); width: 100%; text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
+.btn-back:hover { border-color: var(--purple); color: var(--purple); box-shadow: 0 8px 20px var(--purple-glow); transform: translateX(-4px); }
+.btn-back svg { width: 22px; height: 22px; transition: transform 0.3s; }
+.btn-back:hover svg { transform: translateX(-6px); }
+
+/* Custom Inputs */
+.input-group { margin-bottom: 24px; }
+.input-group label { display: block; font-size: 13px; font-weight: 800; color: var(--ink); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.input-field { width: 100%; background: var(--surface-hover); border: 2px solid var(--border); border-radius: 10px; padding: 12px 16px; font-family: var(--mono); font-size: 14px; color: var(--ink); transition: all 0.3s ease; outline: none; margin-bottom: 12px; }
+.input-field:focus { border-color: var(--purple); box-shadow: 0 0 0 4px var(--purple-glow); background: var(--surface-solid); }
+.input-area { min-height: 160px; resize: vertical; }
+
+button.btn-primary { background: linear-gradient(135deg, var(--purple), #4F46E5); color: white; border: none; padding: 16px 24px; border-radius: 10px; font-family: var(--sans); font-weight: 700; font-size: 15px; cursor: pointer; width: 100%; transition: all 0.2s ease; box-shadow: 0 6px 20px var(--purple-glow); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+button.btn-primary:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 8px 25px var(--purple-glow); }
+button.btn-primary:active { transform: scale(0.97); }
+
+/* Landing Menu */
+.landing-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; max-width: 900px; margin: 60px auto; perspective: 1200px; animation: fadeSlideUp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;}
+.menu-card { text-align: center; cursor: pointer; padding: 50px 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px; border-width: 2px; }
+.menu-card svg { width: 56px; height: 56px; color: var(--purple); margin-bottom: 20px; transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.menu-card:hover svg { transform: scale(1.15) translateY(-5px); }
+.menu-card h2 { justify-content: center; border: none; margin-bottom: 12px; font-size: 18px; font-weight: 800; }
+.menu-card p { font-size: 14px; color: var(--ink-muted); line-height: 1.6; }
+
+/* Intro / Empty State - LIGHT & CLEAN REDESIGN */
+.intro-state-wrapper { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 75vh; animation: popIn 0.5s ease forwards; padding: 0 40px; }
+.intro-state-icon { width: 64px; height: 64px; color: var(--purple); margin-bottom: 24px; opacity: 0.8; }
+.intro-state-title { font-size: 26px; font-weight: 800; color: var(--ink); margin-bottom: 16px; letter-spacing: -0.02em; }
+.intro-state-desc { font-size: 16px; color: var(--ink-muted); max-width: 600px; line-height: 1.7; margin-bottom: 36px; font-weight: 400; }
+
+.intro-example-box { background: transparent; border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 600px; text-align: left; margin-top: 10px; }
+.intro-ex-header { padding: 16px 24px; border-bottom: 1px dashed var(--border); display: flex; align-items: center; gap: 10px; font-family: var(--sans); font-size: 13px; font-weight: 800; color: var(--ink); text-transform: uppercase; letter-spacing: 0.05em; }
+.intro-ex-header svg { color: var(--purple); width: 18px; height: 18px; }
+.intro-ex-body { padding: 24px; }
+.ex-block { background: var(--surface-hover); border-left: 3px solid var(--purple); border-radius: 0 8px 8px 0; padding: 16px 20px; margin-bottom: 20px; }
+.ex-label { font-family: var(--sans); font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 6px; display: block; letter-spacing: 0.05em; }
+.ex-val { font-family: var(--mono); font-size: 15px; color: var(--purple); font-weight: 700; display: block; }
+.ex-output-text { font-family: var(--sans); font-size: 15px; line-height: 1.7; color: var(--ink-muted); margin: 0; }
+.hl-p { color: var(--ink); font-weight: 700; font-family: var(--mono); font-size: 13.5px; background: var(--purple-lt); padding: 2px 6px; border-radius: 4px; }
+
+/* Loading Screen */
+.loading-wrapper { display: none; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 50px 40px; box-shadow: var(--sh-glass); text-align: center; margin-bottom: 30px; position: relative; overflow: hidden; margin-top: 20px;}
+.loading-wrapper::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background: linear-gradient(90deg, var(--purple), var(--green), #3B82F6); background-size: 200% 200%; animation: ambientShift 3s infinite; }
+.loading-title { font-size: 22px; font-weight: 800; color: var(--ink); margin-bottom: 12px; }
+.progress-container { width: 100%; height: 8px; background: var(--surface-hover); border-radius: 100px; overflow: hidden; margin: 24px 0; border: 1px solid var(--border); }
+.progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #3B82F6, var(--purple)); border-radius: 100px; transition: width 0.4s ease; position: relative; }
+.progress-bar::after { content: ''; position: absolute; top: 0; left: 0; bottom: 0; right: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent); animation: shimmer 1.2s infinite; }
+.fact-box { font-size: 14px; color: var(--ink-muted); padding: 16px 24px; background: var(--purple-lt); border-radius: 12px; border-left: 4px solid var(--purple); font-weight: 500; font-family: var(--mono); }
+
+/* Dashboard Cards */
+.dashboard { display: none; grid-template-columns: repeat(2, 1fr); gap: 24px; perspective: 1200px; }
+.card-wrapper { transform-style: preserve-3d; }
+.card { position: relative; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 28px; box-shadow: var(--sh-glass); display: flex; flex-direction: column; opacity: 0; animation: fadeSlideUp 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; transition: box-shadow 0.4s, border-color 0.4s, background-color 0.4s; transform: translateZ(0); will-change: transform; }
+.card.interactive { cursor: default; }
+.card.interactive:hover { border-color: var(--purple-glow); box-shadow: var(--sh-lift); }
+.card.interactive-menu { cursor: pointer; }
+.card.interactive-menu:hover { border-color: var(--purple); box-shadow: var(--sh-lift); }
+.card h2 { font-size: 13px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px;}
+.card h2::before { content: '>'; color: var(--purple); font-family: var(--mono); font-size: 16px;}
+.card-wide { grid-column: 1 / -1; }
+
+/* Animated Rows & Bars */
+.metric-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 10px; font-size: 14px; position: relative; border-bottom: 1px dashed var(--border); transition: all 0.3s ease; border-radius: 8px; opacity: 0; transform: translateX(-15px); animation: rowSlideIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.metric-row:last-child { border-bottom: none; }
+.metric-row::after { content: ''; position: absolute; left: 0; bottom: 0; width: 0; height: 2px; background: linear-gradient(90deg, var(--purple), transparent); transition: width 0.4s ease; opacity: 0.6; }
+.metric-row:hover { background: var(--surface-hover); transform: translateX(6px); padding-left: 16px; padding-right: 16px; border-bottom-color: transparent; }
+.metric-row:hover::after { width: 100%; }
+.val-badge { font-weight: 700; font-family: var(--mono); background: var(--surface-hover); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); color: var(--purple); z-index: 1; text-align: right;}
+
+/* Banners & Highlights */
+.success-banner { display: flex; align-items: center; padding: 16px 20px; background: var(--green-bg); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 12px; transition: transform 0.3s;}
+.success-banner:hover { transform: scale(1.02); }
+.success-banner.purple { background: var(--purple-lt); border-color: rgba(124, 58, 237, 0.2); }
+.pulse-ring { position: relative; width: 44px; height: 44px; background: var(--green); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; margin-right: 18px; flex-shrink: 0; z-index: 2;}
+.pulse-ring.purple { background: var(--purple); }
+.pulse-ring.red { background: var(--red); }
+.pulse-ring::before, .pulse-ring::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; border: 2px solid var(--green); animation: radarPulse 2s cubic-bezier(0.1, 0.7, 0.3, 1) infinite; opacity: 0; z-index: 1;}
+.pulse-ring.purple::before, .pulse-ring.purple::after { border-color: var(--purple); }
+.pulse-ring.red::before, .pulse-ring.red::after { border-color: var(--red); }
+.pulse-ring::after { animation-delay: 1s; }
+.checkmark-draw path { stroke-dasharray: 50; stroke-dashoffset: 50; animation: drawCheck 0.6s ease forwards; animation-delay: 0.3s; }
+.sb-text { font-size: 15px; font-weight: 800; color: var(--green); letter-spacing: 0.02em; }
+.sb-text.purple { color: var(--purple); }
+.sb-text.red { color: var(--red); }
+.sb-subtext { font-size: 12px; color: var(--ink-muted); margin-top: 4px; font-weight: 500; font-family: var(--mono); }
+
+/* Range Highlight Box */
+.highlight-box { background: linear-gradient(135deg, var(--purple-glow), transparent); border: 2px solid var(--purple); border-radius: 12px; padding: 24px; margin: 20px 0; text-align: center; box-shadow: 0 8px 25px var(--purple-glow); position: relative; overflow: hidden;}
+.highlight-box::before { content:''; position:absolute; top:-50%; left:-50%; width:200%; height:200%; background:radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 60%); transform: rotate(45deg); pointer-events: none;}
+.hb-title { font-size: 12px; font-weight: 800; color: var(--purple); text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 8px; }
+.hb-value { font-family: var(--mono); font-size: 26px; font-weight: 800; color: var(--ink); }
+
+/* Status Pills */
+.status-pill { padding: 6px 12px; border-radius: 100px; font-size: 11px; font-weight: 800; text-transform: uppercase; display: inline-block; text-align: center; letter-spacing: 0.05em; border: 1px solid transparent; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+.status-ok { background: var(--green-bg); color: var(--green); border-color: rgba(16, 185, 129, 0.2); }
+.status-warn { background: var(--amber-bg); color: var(--amber); border-color: rgba(245, 158, 11, 0.2); }
+.status-err { background: var(--red-bg); color: var(--red); border-color: rgba(239, 68, 68, 0.2); }
+
+/* Raw Data Pre block */
+.direct-log-output { font-family: var(--mono); font-size: 14px; font-weight: 500; background: var(--surface-hover); padding: 20px; border-radius: 10px; border: 1px solid var(--border); color: var(--ink); overflow-y: auto; max-height: 400px; white-space: pre-wrap; word-break: break-all; margin-top: 16px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.02); line-height: 1.8; }
+
+/* Core Animations */
+@keyframes drawCheck { to { stroke-dashoffset: 0; } }
+@keyframes popIn { 0% { opacity: 0; transform: scale(0.9) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes fadeSlideUp { 0% { opacity: 0; transform: translateY(30px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes rowSlideIn { 0% { opacity: 0; transform: translateX(-15px); } 100% { opacity: 1; transform: translateX(0); } }
+@keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes radarPulse { 0% { transform: scale(0.8); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--purple); }
+</style>
+</head>
+<body>
+
+<svg style="width:0;height:0;position:absolute;" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Hexagon C Logo Gradients -->
+    <linearGradient id="rib1" x1="0%" y1="100%" x2="100%" y2="0%"> <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
+    <linearGradient id="rib2" x1="0%" y1="0%" x2="100%" y2="100%"> <stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+    <linearGradient id="rib3" x1="100%" y1="100%" x2="0%" y2="0%"> <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="c-core" x1="0%" y1="0%" x2="0%" y2="100%"> <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+  </defs>
+</svg>
+
+<div id="page-transition" class="is-loading">
+  <div class="pt-panel pt-panel-3"></div>
+  <div class="pt-panel pt-panel-2"></div>
+  <div class="pt-panel pt-panel-1"></div>
+  <div class="pt-logo">
+      <svg viewBox="0 0 100 100" style="width: 56px; height: 56px; overflow: visible; filter: drop-shadow(0 0 10px rgba(56,189,248,0.5));">
+        <path d="M 11,27.5 L 50,5 L 89,27.5 L 76,35 L 50,20 L 24,35 Z" fill="url(#rib2)"/>
+        <path d="M 89,27.5 L 89,72.5 L 50,95 L 50,80 L 76,65 L 76,35 Z" fill="url(#rib3)"/>
+        <path d="M 50,95 L 11,72.5 L 11,27.5 L 24,35 L 24,65 L 50,80 Z" fill="url(#rib1)"/>
+        <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="#020617" />
+        <path d="M 68,38 L 50,27 L 32,38 L 32,62 L 50,73 L 68,62" fill="none" stroke="url(#c-core)" stroke-width="10" stroke-linejoin="miter" stroke-linecap="square" filter="drop-shadow(0 0 5px rgba(56,189,248,0.8))"/>
+      </svg>
+      Cortex <em>Core</em>
+  </div>
+</div>
+
+<div class="bg-mesh"></div>
+
+<header>
+  <div style="display: flex; align-items: center; gap: 24px;">
+    <!-- Inline Back Button to Core Homepage -->
+    <a href="#" onclick="goBackToCore(event)" class="cortex-back-btn" title="Return to Cortex Core">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+    </a>
+    <div style="width:1px; height:30px; background:var(--border); margin: 0 -8px;"></div>
+    
+    <h1 onclick="goToMenu()">IP Math <em>Analyzer</em> <span id="current-tool-header"></span></h1>
+  </div>
+  
+  <div class="header-controls">
+    <div class="header-badge">Elite Diagnostics Engine</div>
+    <div class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
+    </div>
+  </div>
+</header>
+
+<!-- Landing Menu View -->
+<div id="landing-menu" class="landing-grid">
+  <!-- 1. Subnet -->
+  <div class="card-wrapper">
+    <div class="card interactive-menu menu-card tilt-target" onclick="openTool('subnet')">
+      <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
+      <h2>Subnet Calculator</h2>
+      <p>Analyze IP boundaries, define usable host ranges, and calculate CIDR mask metrics.</p>
+    </div>
+  </div>
+
+  <!-- 2. Architect -->
+  <div class="card-wrapper">
+    <div class="card interactive-menu menu-card tilt-target" onclick="openTool('architect')">
+      <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+      <h2>Subnet Architect</h2>
+      <p>Need specific IPs? Input required hosts to automatically design the perfect CIDR block.</p>
+    </div>
+  </div>
+
+  <!-- 3. Aggregation -->
+  <div class="card-wrapper">
+    <div class="card interactive-menu menu-card tilt-target" onclick="openTool('aggregate')">
+      <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+      <h2>IP Aggregation</h2>
+      <p>Optimize routing tables by summarizing large IP lists into minimal supernets.</p>
+    </div>
+  </div>
+
+  <!-- 4. Deaggregation -->
+  <div class="card-wrapper">
+    <div class="card interactive-menu menu-card tilt-target" onclick="openTool('deaggregate')">
+      <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+      <h2>Prefix Deaggregation</h2>
+      <p>Break down a large supernet into smaller, explicit routing prefix blocks (e.g. /24s).</p>
+    </div>
+  </div>
+
+  <!-- 5. Overlap -->
+  <div class="card-wrapper" style="grid-column: 1 / -1; max-width: 450px; margin: 0 auto;">
+    <div class="card interactive-menu menu-card tilt-target" onclick="openTool('overlap')">
+      <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+      <h2>Network Overlap Check</h2>
+      <p>Compare two subnets to instantly detect overlapping IPs and routing conflicts.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Main App Tool View -->
+<div id="main-app" class="app-layout">
+  
+  <!-- Dynamic Sidebar Inputs -->
+  <div class="sidebar-sticky">
+    <aside class="panel">
+      <!-- Inner Tool Menu Back Button -->
+      <button class="btn-back" onclick="goToMenu()">
+        <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+        Back to Tools
+      </button>
+      
+      <!-- 1. Subnet Form -->
+      <div id="form-subnet" style="display:none;">
+        <div class="input-group">
+          <label>Target IP or CIDR Prefix</label>
+          <input type="text" id="subnetInput" class="input-field" placeholder="e.g. 192.168.1.5/24">
+        </div>
+        <button class="btn-primary" onclick="triggerScan('subnet')">Calculate Subnet</button>
+      </div>
+
+      <!-- 2. Architect Form -->
+      <div id="form-architect" style="display:none;">
+        <div class="input-group">
+          <label>Number of Usable Hosts Needed</label>
+          <input type="number" id="archInput" class="input-field" placeholder="e.g. 3, 50, 1200" min="1">
+        </div>
+        <button class="btn-primary" onclick="triggerScan('architect')">Design Network</button>
+      </div>
+
+      <!-- 3. Aggregation Form -->
+      <div id="form-aggregate" style="display:none;">
+        <div class="input-group">
+          <label>IPs to Aggregate</label>
+          <textarea id="aggInput" class="input-field input-area" placeholder="Enter list of IPs/CIDRs to group into a supernet"></textarea>
+        </div>
+        <button class="btn-primary" onclick="triggerScan('aggregate')">Execute Aggregation</button>
+      </div>
+
+      <!-- 4. Deaggregation Form -->
+      <div id="form-deaggregate" style="display:none;">
+        <div class="input-group">
+          <label>Supernet to Deaggregate</label>
+          <input type="text" id="deaggInput" class="input-field" placeholder="e.g. 192.168.0.0/22">
+          
+          <label style="margin-top:16px;">Target Prefix Length</label>
+          <div style="display:flex; align-items:center;">
+             <span style="font-family:var(--mono); font-weight:800; color:var(--ink-muted); font-size:18px; margin-right:8px;">/</span>
+             <input type="number" id="deaggTarget" class="input-field" placeholder="24" min="1" max="32" value="24" style="margin-bottom:0;">
+          </div>
+        </div>
+        <button class="btn-primary" onclick="triggerScan('deaggregate')">Extract Subnets</button>
+      </div>
+
+      <!-- 5. Overlap Form -->
+      <div id="form-overlap" style="display:none;">
+        <div class="input-group">
+          <label>Primary Subnet / IP</label>
+          <input type="text" id="overlap1" class="input-field" placeholder="e.g. 10.0.0.0/24">
+          <label style="margin-top:12px;">Secondary Subnet / IP</label>
+          <input type="text" id="overlap2" class="input-field" placeholder="e.g. 10.0.0.128/25">
+        </div>
+        <button class="btn-primary" onclick="triggerScan('overlap')">Check Collision</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Dashboard Output Area -->
+  <main style="width: 100%;">
+
+    <!-- LIGHTWEIGHT EMPTY STATES (Pre-scan Information) -->
+    <section id="intro-screen">
+      
+      <div id="intro-subnet" class="intro-state-wrapper" style="display:none;">
+        <svg class="intro-state-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
+        <h2 class="intro-state-title">Subnet Calculator</h2>
+        <p class="intro-state-desc">This engine maps out exact network boundaries. Provide any IPv4 address with its CIDR mask, and it will reverse-engineer the broadcast limit, wildcard metrics, and usable host range.</p>
+        
+        <div class="intro-example-box">
+          <div class="intro-ex-header">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Execution Example
+          </div>
+          <div class="intro-ex-body">
+            <div class="ex-block">
+              <span class="ex-label">If you input:</span>
+              <span class="ex-val">192.168.1.10/24</span>
+            </div>
+            <p class="ex-output-text">The engine determines the overarching network is <span class="hl-p">192.168.1.0</span> and calculates exactly <span class="hl-p">254</span> usable host addresses spanning from <span class="hl-p">192.168.1.1</span> to <span class="hl-p">192.168.1.254</span>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="intro-architect" class="intro-state-wrapper" style="display:none;">
+        <svg class="intro-state-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+        <h2 class="intro-state-title">Subnet Architect</h2>
+        <p class="intro-state-desc">Design network sizes strictly based on hardware requirements. Input your necessary host count, and this tool will mathematically select the tightest possible CIDR mask to prevent IP waste.</p>
+        
+        <div class="intro-example-box">
+          <div class="intro-ex-header">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Execution Example
+          </div>
+          <div class="intro-ex-body">
+            <div class="ex-block">
+              <span class="ex-label">If you request capacity for:</span>
+              <span class="ex-val">50 Hosts</span>
+            </div>
+            <p class="ex-output-text">The architect suggests a <span class="hl-p">/26</span> CIDR mask. It mathematically proves this is optimal by providing exactly <span class="hl-p">62</span> usable IPs, safely covering 50 devices without wasting a full /24 block.</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="intro-aggregate" class="intro-state-wrapper" style="display:none;">
+        <svg class="intro-state-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+        <h2 class="intro-state-title">IP Aggregation</h2>
+        <p class="intro-state-desc">Clean up routing tables by merging multiple contiguous subnets into one singular "supernet." The engine applies bitwise operators to find the absolute boundary all listed IPs share.</p>
+        
+        <div class="intro-example-box">
+          <div class="intro-ex-header">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Execution Example
+          </div>
+          <div class="intro-ex-body">
+            <div class="ex-block">
+              <span class="ex-label">If you provide the routing list:</span>
+              <span class="ex-val" style="margin-bottom:4px;">192.168.0.0/24</span>
+              <span class="ex-val">192.168.1.0/24</span>
+            </div>
+            <p class="ex-output-text">The tool collapses these multiple subnets into a single optimized BGP summary route: <span class="hl-p">192.168.0.0/23</span>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="intro-deaggregate" class="intro-state-wrapper" style="display:none;">
+        <svg class="intro-state-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+        <h2 class="intro-state-title">Prefix Deaggregation</h2>
+        <p class="intro-state-desc">The opposite of aggregation. Provide a large overarching supernet block, and the engine will systematically slice it apart into smaller, distinct sub-prefixes based on your target CIDR.</p>
+        
+        <div class="intro-example-box">
+          <div class="intro-ex-header">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Execution Example
+          </div>
+          <div class="intro-ex-body">
+            <div class="ex-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <span class="ex-label">Supernet Block:</span>
+                <span class="ex-val">192.168.0.0/22</span>
+              </div>
+              <div style="text-align: right;">
+                <span class="ex-label">Target Span:</span>
+                <span class="ex-val">/24</span>
+              </div>
+            </div>
+            <p class="ex-output-text">The engine explicitly extracts the four component routing blocks:<br>
+            <span class="hl-p" style="margin-top:8px; display:inline-block;">192.168.0.0/24</span>, <span class="hl-p">192.168.1.0/24</span>, <span class="hl-p">192.168.2.0/24</span>, <span class="hl-p">192.168.3.0/24</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div id="intro-overlap" class="intro-state-wrapper" style="display:none;">
+        <svg class="intro-state-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <h2 class="intro-state-title">Network Overlap Check</h2>
+        <p class="intro-state-desc">Cross-reference two separate subnets to definitively verify if their address spaces intersect. This prevents fatal routing collisions before new network blocks are deployed.</p>
+        
+        <div class="intro-example-box">
+          <div class="intro-ex-header">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Execution Example
+          </div>
+          <div class="intro-ex-body">
+            <div class="ex-block">
+              <span class="ex-label">If you compare ranges:</span>
+              <span class="ex-val" style="margin-bottom:4px;">Primary: 10.1.1.0/24</span>
+              <span class="ex-val">Secondary: 10.1.1.128/25</span>
+            </div>
+            <p class="ex-output-text">The engine calculates both limits and raises a <span style="color:var(--red); font-weight:800; font-family:var(--mono); letter-spacing:0.05em;">COLLISION ALARM</span>. It detects that the secondary /25 block exists entirely inside the primary /24 space.</p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Loading Sequence -->
+    <section id="loader" class="loading-wrapper">
+      <div class="loading-title" id="loadStage">Initializing IP Vectors...</div>
+      <div class="progress-container"><div id="loadBar" class="progress-bar"></div></div>
+      <div id="factBox" class="fact-box"></div>
+    </section>
+
+    <div id="error-screen" class="card card-wide status-err" style="display:none; padding:30px; text-align:center; font-weight:700; font-size:16px;"></div>
+
+    <!-- Concrete Dashboard Results -->
+    <section id="report" class="dashboard">
+      <div class="card-wrapper card-wide" id="card-subnet" style="display:none;">
+        <div class="card tilt-target interactive">
+          <h2>SUBNET ARCHITECTURE & BOUNDARIES</h2>
+          <div id="m-subnet-status"></div>
+        </div>
+      </div>
+
+      <div class="card-wrapper card-wide" id="card-architect" style="display:none;">
+        <div class="card tilt-target interactive">
+          <h2>PRIVATE NETWORK DESIGN ALLOCATION</h2>
+          <div id="m-arch-status"></div>
+        </div>
+      </div>
+
+      <div class="card-wrapper card-wide" id="card-aggregate" style="display:none;">
+        <div class="card tilt-target interactive">
+          <h2>BGP / ROUTING PREFIX AGGREGATION MAP</h2>
+          <div id="m-agg-status"></div>
+        </div>
+      </div>
+
+      <div class="card-wrapper card-wide" id="card-deaggregate" style="display:none;">
+        <div class="card tilt-target interactive">
+          <h2>DEAGGREGATED SUBNET EXPANSION MAP</h2>
+          <div id="m-deagg-status"></div>
+        </div>
+      </div>
+
+      <div class="card-wrapper card-wide" id="card-overlap" style="display:none;">
+        <div class="card tilt-target interactive">
+          <h2>SUBNET COLLISION & OVERLAP DIAGNOSTICS</h2>
+          <div id="m-overlap-status"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// --- Page Transition Logic ---
+window.addEventListener('load', () => { 
+  const pt = document.getElementById('page-transition');
+  if (pt) {
+    pt.classList.add('is-loaded'); 
+    pt.classList.remove('is-loading');
+    setTimeout(() => { pt.style.display = 'none'; }, 1000); 
+  }
+});
+
+function goBackToCore(e) { 
+  e.preventDefault(); 
+  const pt = document.getElementById('page-transition');
+  if (pt) {
+      pt.style.display = 'flex'; 
+      void pt.offsetWidth; 
+      pt.classList.remove('is-loaded'); 
+      pt.classList.add('is-leaving'); 
+  }
+  setTimeout(() => { 
+    if(window.history.length > 1) { window.history.back(); } 
+    else { window.location.href = 'index.html'; }
+  }, 900); 
+}
+
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    const pt = document.getElementById('page-transition');
+    if (pt) {
+        pt.style.display = 'flex';
+        pt.classList.remove('is-leaving');
+        pt.classList.add('is-loaded');
+        setTimeout(() => { pt.style.display = 'none'; }, 1000);
+    }
+  }
+});
+
+// UI & Theme Logic
+function toggleTheme() { document.body.classList.toggle('dark-theme'); }
+
+function init3DTilt() {
+  document.querySelectorAll('.tilt-target').forEach(card => {
+    const newCard = card.cloneNode(true);
+    card.parentNode.replaceChild(newCard, card);
+    newCard.addEventListener('mousemove', e => {
+      const rect = newCard.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const centerX = rect.width / 2, centerY = rect.height / 2;
+      const rotateX = ((y - centerY) / centerY) * -4;
+      const rotateY = ((x - centerX) / centerX) * 4;
+      newCard.style.transform = `perspective(1200px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.01, 1.01, 1.01)`;
+    });
+    newCard.addEventListener('mouseleave', () => { 
+      newCard.style.transform = `perspective(1200px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`; 
+    });
+  });
+}
+
+// Navigation Logic
+const sectionNames = {
+  'subnet': '/ Subnet Calculator',
+  'architect': '/ Subnet Architect',
+  'aggregate': '/ IP Aggregation',
+  'deaggregate': '/ Prefix Deaggregation',
+  'overlap': '/ Network Overlap Check'
+};
+
+function openTool(toolName) {
+  document.getElementById('landing-menu').style.display = 'none';
+  document.getElementById('main-app').style.display = 'grid';
+  
+  // Header Update
+  const headerElem = document.getElementById('current-tool-header');
+  headerElem.innerText = sectionNames[toolName] || "";
+  headerElem.style.opacity = '1';
+  
+  // Hide all Forms, Result Cards, and Info Wrappers
+  ['subnet', 'architect', 'aggregate', 'deaggregate', 'overlap'].forEach(t => {
+    document.getElementById('form-' + t).style.display = 'none';
+    document.getElementById('card-' + t).style.display = 'none';
+    document.getElementById('intro-' + t).style.display = 'none';
+  });
+  
+  // Ensure the intro screen is shown and results are hidden initially
+  document.getElementById('intro-screen').style.display = 'block';
+  document.getElementById('report').style.display = 'none';
+  document.getElementById('error-screen').style.display = 'none';
+  document.getElementById('loader').style.display = 'none';
+
+  // Display targeted Form and corresponding Info Card
+  document.getElementById('form-' + toolName).style.display = 'block';
+  document.getElementById('intro-' + toolName).style.display = 'flex';
+}
+
+function goToMenu() {
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('landing-menu').style.display = 'grid';
+  document.getElementById('current-tool-header').style.opacity = '0';
+}
+
+function animateValue(obj, start, end, duration) {
+  let startTimestamp = null;
+  const step = (timestamp) => {
+    if (!startTimestamp) startTimestamp = timestamp;
+    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    let current = Math.floor(ease * (end - start) + start);
+    obj.innerHTML = current.toLocaleString();
+    if (progress < 1) window.requestAnimationFrame(step);
+    else obj.innerHTML = end.toLocaleString();
+  };
+  window.requestAnimationFrame(step);
+}
+
+// IP Math Helpers
+function ip2long(ip) { return ip.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0; }
+function long2ip(long) { return [ (long >>> 24) & 255, (long >>> 16) & 255, (long >>> 8) & 255, long & 255 ].join('.'); }
+function isValidIP(ip) { return /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/.test(ip); }
+function getSubnetDetails(ip, cidr) {
+  let maskLong = cidr === 0 ? 0 : (0xFFFFFFFF << (32 - cidr)) >>> 0;
+  let ipLong = ip2long(ip);
+  let netLong = (ipLong & maskLong) >>> 0;
+  let bcastLong = (netLong | ~maskLong) >>> 0;
+  let usableStart = cidr >= 31 ? netLong : netLong + 1;
+  let usableEnd = cidr >= 31 ? bcastLong : bcastLong - 1;
+  let totalIps = Math.pow(2, 32 - cidr);
+  let usableIps = cidr >= 31 ? totalIps : totalIps - 2;
+  return { netLong, bcastLong, usableStart, usableEnd, maskLong, wildLong: (~maskLong) >>> 0, totalIps, usableIps };
+}
+
+// Scan Orchestrator
+let activeMode = '';
+const analyzerFacts = [
+  "Synchronizing binary vectors...",
+  "Calculating bitwise logical boundaries...",
+  "Mapping contiguous prefix structures...",
+  "Compiling clear route summarizations..."
+];
+
+function triggerScan(mode) {
+  activeMode = mode;
+  
+  // Hide Intro View and Dashboard completely
+  document.getElementById('intro-screen').style.display = 'none';
+  document.getElementById('report').style.display = 'none';
+  document.getElementById('error-screen').style.display = 'none';
+  
+  // Turn off all Specific Result Cards
+  ['subnet', 'architect', 'aggregate', 'deaggregate', 'overlap'].forEach(t => {
+    document.getElementById('card-' + t).style.display = 'none';
+  });
+
+  const loader = document.getElementById('loader'), bar = document.getElementById('loadBar'), stageTxt = document.getElementById('loadStage'), factBox = document.getElementById('factBox');
+  loader.style.display = 'block'; bar.style.width = '0%';
+  
+  let currentStep = 0;
+  const stages = [ { t: "Validating Protocol Inputs...", p: "25%" }, { t: "Running Bitwise Operators...", p: "50%" }, { t: "Isolating Prefix Blocks...", p: "75%" }, { t: "Rendering Network Dashboards...", p: "100%" } ];
+
+  function advanceLoader() {
+    if (currentStep < stages.length) {
+      stageTxt.textContent = stages[currentStep].t;
+      bar.style.width = stages[currentStep].p;
+      factBox.innerHTML = `> _ ${analyzerFacts[currentStep]}`;
+      currentStep++;
+      setTimeout(advanceLoader, 300);
+    } else {
+      loader.style.display = 'none';
+      try {
+        if(activeMode === 'subnet') processSubnet();
+        if(activeMode === 'architect') processArchitect();
+        if(activeMode === 'aggregate') processAggregate();
+        if(activeMode === 'deaggregate') processDeaggregate();
+        if(activeMode === 'overlap') processOverlap();
+        
+        // Show actual results
+        document.getElementById('report').style.display = 'grid'; 
+        init3DTilt(); 
+        document.querySelectorAll('.animated-counter').forEach(el => {
+          let target = parseFloat(el.getAttribute('data-target'));
+          animateValue(el, 0, target, 1200);
+        });
+      } catch (err) {
+        document.getElementById('error-screen').innerHTML = `✕ ERROR DETECTED<br><small style="color:var(--ink-muted);">${err.message}</small>`;
+        document.getElementById('error-screen').style.display = 'block';
+      }
+    }
+  }
+  advanceLoader();
+}
+
+// 1. Subnet Logic
+function processSubnet() {
+  let raw = document.getElementById('subnetInput').value.trim();
+  if(!raw) throw new Error("Input cannot be empty. Please provide an IP/CIDR.");
+  
+  let parts = raw.split('/');
+  let ip = parts[0], cidr = parts.length > 1 ? parseInt(parts[1]) : 32;
+  if(!isValidIP(ip) || cidr < 0 || cidr > 32) throw new Error("Invalid IPv4 address or CIDR notation.");
+
+  let d = getSubnetDetails(ip, cidr);
+
+  let html = `
+    <div class="metric-row"><span>Entered Target IP</span><span class="val-badge" style="color:var(--ink);">${ip}</span></div>
+    <div class="metric-row"><span>CIDR Notation Prefix</span><span class="status-pill status-ok">/${cidr}</span></div>
+    
+    <div class="highlight-box">
+      <div class="hb-title">Exact Usable Host IP Range</div>
+      <div class="hb-value">${long2ip(d.usableStart)} <span style="color:var(--purple); font-weight:400;">—</span> ${long2ip(d.usableEnd)}</div>
+    </div>
+
+    <div class="metric-row"><span>Network Address (Subnet ID)</span><span class="val-badge">${long2ip(d.netLong)}</span></div>
+    <div class="metric-row"><span>Broadcast Address</span><span class="val-badge">${long2ip(d.bcastLong)}</span></div>
+    <div class="metric-row"><span>Subnet Mask</span><span class="val-badge">${long2ip(d.maskLong)}</span></div>
+    <div class="metric-row"><span>Wildcard Mask</span><span class="val-badge" style="color:var(--ink-muted);">${long2ip(d.wildLong)}</span></div>
+    
+    <div class="metric-row" style="margin-top:10px; border-top:1px solid var(--border); padding-top:14px;">
+      <span>Total Aggregate IPs</span><span class="val-badge"><span class="animated-counter" data-target="${d.totalIps}">0</span></span>
+    </div>
+    <div class="metric-row">
+      <span>Usable Host Capacity</span><span class="status-pill status-ok" style="font-size:12px;"><span class="animated-counter" data-target="${d.usableIps}">0</span> Available</span>
+    </div>
+  `;
+
+  document.getElementById('m-subnet-status').innerHTML = html;
+  document.getElementById('card-subnet').style.display = 'block';
+}
+
+// 2. Subnet Architect Logic
+function processArchitect() {
+  let hosts = parseInt(document.getElementById('archInput').value.trim());
+  if(isNaN(hosts) || hosts < 1) throw new Error("Please enter a valid number of required hosts.");
+  
+  let requiredIps = hosts + 2; 
+  let bitsNeeded = Math.ceil(Math.log2(requiredIps));
+  if(bitsNeeded > 30) throw new Error("Number of hosts exceeds standard IPv4 subnet bounds.");
+  
+  let cidr = 32 - bitsNeeded;
+  let maskLong = cidr === 0 ? 0 : (0xFFFFFFFF << bitsNeeded) >>> 0;
+  let maskStr = long2ip(maskLong);
+  let usableIps = Math.pow(2, bitsNeeded) - 2;
+
+  let html = `
+    <div class="success-banner purple" style="margin-bottom:16px;">
+      <div class="pulse-ring purple"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div>
+      <div><div class="sb-text purple">OPTIMAL SUBNET CALCULATED</div><div class="sb-subtext">Accommodates ${hosts} hosts with minimal IP waste.</div></div>
+    </div>
+    
+    <div class="metric-row"><span>Suggested CIDR Prefix</span><span class="status-pill status-ok" style="font-size:14px;">/${cidr}</span></div>
+    <div class="metric-row"><span>Suggested Subnet Mask</span><span class="val-badge">${maskStr}</span></div>
+    <div class="metric-row"><span>Allocated Usable Hosts</span><span class="val-badge"><span class="animated-counter" data-target="${usableIps}">0</span></span></div>
+    
+    <h3 style="font-size:12px; color:var(--ink-muted); margin:20px 0 10px 0; border-bottom:1px solid var(--border); padding-bottom:6px; text-transform:uppercase;">Private IP Deployment Suggestions</h3>
+    <div class="metric-row"><span>Class A Space (Enterprise)</span><span class="val-badge" style="background:var(--purple-lt);">10.0.0.0/${cidr}</span></div>
+    <div class="metric-row"><span>Class B Space (Standard)</span><span class="val-badge" style="background:var(--purple-lt);">172.16.0.0/${cidr}</span></div>
+    <div class="metric-row"><span>Class C Space (Small LAN)</span><span class="val-badge" style="background:var(--purple-lt);">192.168.0.0/${cidr}</span></div>
+  `;
+  document.getElementById('m-arch-status').innerHTML = html;
+  document.getElementById('card-architect').style.display = 'block';
+}
+
+// 3. IP Aggregation Logic
+function processAggregate() {
+  let raw = document.getElementById('aggInput').value.trim();
+  if(!raw) throw new Error("Input cannot be empty. Please provide IPs.");
+
+  let lines = raw.split('\n').map(l => l.trim()).filter(l => l);
+  let longs = [];
+  lines.forEach(line => {
+    let ip = line.split('/')[0].trim();
+    if(isValidIP(ip)) longs.push(ip2long(ip));
+  });
+  if(longs.length === 0) throw new Error("No valid IP addresses parsed for aggregation.");
+
+  let min = Math.min(...longs), max = Math.max(...longs), diff = min ^ max, bits = 0;
+  while(diff > 0) { bits++; diff >>>= 1; }
+  let cidr = 32 - bits;
+  let supernetLong = (min >>> bits) << bits;
+  let supernet = long2ip(supernetLong) + '/' + cidr;
+
+  let html = `
+    <div class="success-banner" style="margin-bottom:16px;">
+      <div class="pulse-ring"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div>
+      <div><div class="sb-text">SUPERNET AGGREGATION CALCULATED</div><div class="sb-subtext">Optimally grouped ${lines.length} prefix paths.</div></div>
+    </div>
+    <div class="highlight-box" style="padding:16px;">
+      <div class="hb-title" style="color:var(--ink);">Encompassing Summary Route</div>
+      <div class="hb-value" style="color:var(--purple);">${supernet}</div>
+    </div>
+    <div class="metric-row"><span>Total Input Prefixes Analysed</span><span class="val-badge"><span class="animated-counter" data-target="${lines.length}">0</span></span></div>
+  `;
+  document.getElementById('m-agg-status').innerHTML = html;
+  document.getElementById('card-aggregate').style.display = 'block';
+}
+
+// 4. IP Deaggregation Logic
+function processDeaggregate() {
+  let raw = document.getElementById('deaggInput').value.trim();
+  let targetCidr = parseInt(document.getElementById('deaggTarget').value.trim());
+  
+  if(!raw) throw new Error("Input cannot be empty. Please provide a Supernet CIDR.");
+  
+  let parts = raw.split('/');
+  let ip = parts[0], origCidr = parts.length > 1 ? parseInt(parts[1]) : null;
+  
+  if(!isValidIP(ip) || origCidr === null || origCidr < 0 || origCidr > 32) throw new Error("Invalid format. Please provide a CIDR notation (e.g. 192.168.0.0/22).");
+  if(isNaN(targetCidr) || targetCidr <= origCidr || targetCidr > 32) throw new Error(`Target prefix must be a valid mask between /${origCidr + 1} and /32.`);
+
+  let d = getSubnetDetails(ip, origCidr);
+  let subnetCount = Math.pow(2, targetCidr - origCidr);
+  let step = Math.pow(2, 32 - targetCidr);
+  
+  let limit = 4096;
+  let outputList = [];
+  
+  let currentLong = d.netLong;
+  for (let i = 0; i < subnetCount && i < limit; i++) {
+    outputList.push(`${long2ip(currentLong)}/${targetCidr}`);
+    currentLong += step;
+  }
+
+  let html = `
+    <div class="success-banner purple" style="margin-bottom:16px;">
+      <div class="pulse-ring purple"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div>
+      <div><div class="sb-text purple">PREFIX DEAGGREGATION SUCCESSFUL</div><div class="sb-subtext">Expanded ${raw} into individual /${targetCidr} routing blocks.</div></div>
+    </div>
+    
+    <div class="metric-row"><span>Total Extracted Subnets</span><span class="val-badge"><span class="animated-counter" data-target="${subnetCount}">0</span> Blocks</span></div>
+    
+    ${subnetCount > limit ? `<div class="status-pill status-warn" style="margin-top:10px; margin-bottom:10px; display:block;">Output truncated to ${limit} prefixes to prevent browser memory overflow.</div>` : ''}
+    
+    <div class="direct-log-output">${outputList.join('\n')}</div>
+  `;
+  
+  document.getElementById('m-deagg-status').innerHTML = html;
+  document.getElementById('card-deaggregate').style.display = 'block';
+}
+
+// 5. Overlap Checker
+function processOverlap() {
+  let net1 = document.getElementById('overlap1').value.trim();
+  let net2 = document.getElementById('overlap2').value.trim();
+  if(!net1 || !net2) throw new Error("Both subnet inputs must be provided.");
+
+  let parseNet = (raw) => {
+    let p = raw.split('/');
+    let ip = p[0], cidr = p.length > 1 ? parseInt(p[1]) : 32;
+    if(!isValidIP(ip) || cidr < 0 || cidr > 32) throw new Error(`Invalid IP format: ${raw}`);
+    return { raw, ip, cidr, ...getSubnetDetails(ip, cidr) };
+  };
+
+  let d1 = parseNet(net1), d2 = parseNet(net2);
+  let isOverlap = (d1.netLong <= d2.bcastLong && d2.netLong <= d1.bcastLong);
+
+  let banner = isOverlap 
+    ? `<div class="success-banner" style="background:var(--red-bg); border-color:var(--red); margin-bottom:16px;">
+        <div class="pulse-ring red"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg></div>
+        <div><div class="sb-text red">COLLISION DETECTED</div><div class="sb-subtext">These subnets overlap and will cause routing conflicts.</div></div>
+       </div>`
+    : `<div class="success-banner" style="margin-bottom:16px;">
+        <div class="pulse-ring"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div>
+        <div><div class="sb-text">NO OVERLAP DETECTED</div><div class="sb-subtext">Safe to deploy. Subnet boundaries are isolated.</div></div>
+       </div>`;
+
+  let html = `
+    ${banner}
+    <h3 style="font-size:12px; color:var(--ink-muted); margin:20px 0 10px 0; border-bottom:1px solid var(--border); padding-bottom:6px; text-transform:uppercase;">Primary Range: ${d1.raw}</h3>
+    <div class="metric-row"><span>Boundary</span><span class="val-badge">${long2ip(d1.netLong)} - ${long2ip(d1.bcastLong)}</span></div>
+    
+    <h3 style="font-size:12px; color:var(--ink-muted); margin:20px 0 10px 0; border-bottom:1px solid var(--border); padding-bottom:6px; text-transform:uppercase;">Secondary Range: ${d2.raw}</h3>
+    <div class="metric-row"><span>Boundary</span><span class="val-badge">${long2ip(d2.netLong)} - ${long2ip(d2.bcastLong)}</span></div>
+  `;
+  
+  document.getElementById('m-overlap-status').innerHTML = html;
+  document.getElementById('card-overlap').style.display = 'block';
+}
+
+window.addEventListener('DOMContentLoaded', init3DTilt);
+</script>
+</body>
+</html>

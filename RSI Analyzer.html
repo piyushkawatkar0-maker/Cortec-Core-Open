@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Health Check Analyzer - Elite Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root {
+  --bg: #F4F7FA; --surface: rgba(255, 255, 255, 0.85); --surface-solid: #FFFFFF; --surface-hover: #FAFAFA;
+  --border: rgba(203, 213, 225, 0.8); --ink: #0F172A; --ink-muted: #64748B;
+  --purple: #7C3AED; --purple-glow: rgba(124, 58, 237, 0.15); --purple-lt: #F3E8FF;
+  --green: #10B981; --green-bg: #D1FAE5; --red: #EF4444; --red-bg: #FEE2E2;
+  --amber: #F59E0B; --amber-bg: #FEF3C7;
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.08); --sh-lift: 0 20px 40px -10px rgba(124, 58, 237, 0.15);
+  --r: 20px; --sans: 'Outfit', sans-serif; --mono: 'JetBrains Mono', monospace;
+}
+
+body.dark-theme {
+  --bg: #020617; --surface: rgba(15, 23, 42, 0.75); --surface-solid: #0F172A; --surface-hover: #1E293B;
+  --border: rgba(51, 65, 85, 0.8); --ink: #F8FAFC; --ink-muted: #94A3B8;
+  --purple: #0EA5E9; --purple-glow: rgba(14, 165, 233, 0.15); --purple-lt: rgba(14, 165, 233, 0.1);
+  --green-bg: rgba(16, 185, 129, 0.1); --red-bg: rgba(239, 68, 68, 0.1); --amber-bg: rgba(245, 158, 11, 0.1);
+  --sh-glass: 0 10px 40px -10px rgba(0, 0, 0, 0.5); --sh-lift: 0 20px 40px -10px rgba(14, 165, 233, 0.2);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background-color: var(--bg); color: var(--ink); font-family: var(--sans); padding: 40px; min-height: 100vh; overflow-x: hidden; transition: background-color 0.4s ease, color 0.4s ease; }
+
+.bg-mesh { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; background: radial-gradient(circle at 15% 50%, var(--purple-glow), transparent 40%), radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.06), transparent 40%), radial-gradient(circle at 50% 80%, rgba(59, 130, 246, 0.06), transparent 40%); background-size: 200% 200%; animation: ambientShift 20s ease-in-out infinite alternate; }
+@keyframes ambientShift { 0% { background-position: 0% 50%; transform: scale(1); } 100% { background-position: 100% 50%; transform: scale(1.05); } }
+
+/* Cinematic Transition */
+#page-transition { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 999999; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pt-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateY(100%); will-change: transform; }
+.pt-panel-1 { background: #020617; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; z-index: 3; }
+.pt-panel-2 { background: #3B82F6; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; z-index: 2; }
+.pt-panel-3 { background: #9333EA; transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; z-index: 1; }
+#page-transition.is-loaded .pt-panel-1 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+#page-transition.is-loaded .pt-panel-2 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-loaded .pt-panel-3 { transform: translateY(-100%); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving { pointer-events: all; }
+#page-transition.is-leaving .pt-panel-1 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.2s; }
+#page-transition.is-leaving .pt-panel-2 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s; }
+#page-transition.is-leaving .pt-panel-3 { transform: translateY(0); transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0s; }
+
+header { margin-bottom: 32px; border-bottom: 1px solid var(--border); padding-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 34px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; display: flex; align-items: center; gap: 12px; margin: 0; }
+h1 em { background: linear-gradient(135deg, var(--purple), #3B82F6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-style: normal; }
+.header-controls { display: flex; align-items: center; gap: 16px; }
+
+/* Cortex Back Button */
+.cortex-back-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-solid); padding: 10px 20px; border-radius: 100px; border: 1px solid var(--border); box-shadow: 0 4px 10px rgba(0,0,0,0.05); color: var(--ink); text-decoration: none; font-family: var(--sans); font-weight: 800; font-size: 14px; cursor: pointer; transition: all 0.3s ease; }
+body.dark-theme .cortex-back-btn { box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+.cortex-back-btn:hover { transform: translateY(-2px); box-shadow: var(--sh-lift); color: var(--purple); border-color: var(--purple); }
+
+.cortex-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-solid); padding: 10px 20px; border-radius: 100px; border: 1px solid var(--border); box-shadow: 0 4px 10px rgba(0,0,0,0.05); color: var(--ink); font-family: var(--sans); font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.3s ease; }
+.cortex-btn.export { border-color: var(--purple); color: var(--purple); background: var(--purple-lt); }
+.cortex-btn:hover { transform: translateY(-2px); box-shadow: var(--sh-lift); color: var(--purple); border-color: var(--purple); }
+.theme-toggle { background: var(--surface-solid); border: 1px solid var(--border); color: var(--ink); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; }
+.theme-toggle:hover { transform: rotate(15deg) scale(1.1); border-color: var(--purple); color: var(--purple); }
+
+/* UPLOAD VIEW */
+.upload-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; max-width: 1300px; margin: 0 auto; }
+.upload-panel { background: var(--surface); backdrop-filter: blur(30px); border: 1px solid var(--border); border-radius: var(--r); padding: 30px; box-shadow: var(--sh-glass); }
+.upload-title { font-size: 20px; font-weight: 800; color: var(--ink); margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--border); padding-bottom: 12px; }
+.upload-title.pre { border-color: #3B82F6; color: #3B82F6; }
+.upload-title.post { border-color: var(--purple); color: var(--purple); }
+.file-drop-zone { border: 2px dashed var(--border); border-radius: 12px; padding: 40px 20px; text-align: center; background: rgba(124,58,237,0.02); cursor: pointer; transition: all 0.3s; margin-bottom: 20px; }
+.file-drop-zone:hover { border-color: var(--purple); background: var(--purple-lt); transform: translateY(-4px); box-shadow: 0 12px 24px var(--purple-glow); }
+.file-drop-zone svg { width: 44px; height: 44px; color: var(--purple); margin-bottom: 12px; }
+.file-drop-zone p { font-size: 15px; font-weight: 700; color: var(--ink); }
+.text-input-box { width: 100%; height: 80px; background: var(--surface-hover); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: var(--mono); font-size: 11px; color: var(--ink); resize: vertical; margin-bottom: 16px; }
+.text-input-box:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-glow); }
+.input-hint { font-size: 12px; color: var(--ink-muted); margin-bottom: 6px; display: block; font-weight: 600;}
+.file-status { font-family: var(--mono); font-size: 12px; color: var(--green); display: none; align-items: center; justify-content: space-between; font-weight: 600; margin-bottom: 20px; background: var(--green-bg); padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(16,185,129,0.3); animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); transform-origin: center top; }
+.file-status.removing { opacity: 0; transform: scaleY(0.5) translateY(-15px); pointer-events: none; }
+.remove-file-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-solid); color: var(--red); border: 1px solid var(--border); padding: 6px 14px; border-radius: 100px; font-family: var(--sans); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+.remove-file-btn:hover { background: var(--red); color: #fff; border-color: var(--red); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); }
+
+.btn-primary { background: linear-gradient(135deg, var(--purple), #4F46E5); color: white; border: none; padding: 18px 36px; border-radius: 12px; font-family: var(--sans); font-weight: 800; font-size: 16px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 6px 20px var(--purple-glow); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin: 40px auto; width: 100%; max-width: 450px; }
+.btn-primary:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 8px 25px var(--purple-glow); }
+
+/* LOADER */
+.loading-wrapper { display: none; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 60px 50px; box-shadow: var(--sh-glass); text-align: center; max-width: 700px; margin: 50px auto; }
+.progress-container { width: 100%; height: 8px; background: var(--surface-hover); border-radius: 100px; overflow: hidden; margin: 24px 0; border: 1px solid var(--border); }
+.progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #3B82F6, var(--purple)); border-radius: 100px; transition: width 0.4s ease; position: relative; }
+.progress-bar::after { content: ''; position: absolute; top: 0; left: 0; bottom: 0; right: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent); animation: shimmer 1.2s infinite; }
+@keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes popIn { 0% { opacity: 0; transform: scale(0.9) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+
+/* REPORT DASHBOARD CONTAINERS */
+.report-container { display: none; flex-direction: column; gap: 32px; width: 100%; }
+
+/* --- SINGLE MODE: ORIGINAL GRID --- */
+.dashboard-single { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+.card-wide { grid-column: 1 / -1; }
+
+/* --- DUAL MODE: SPLIT SCREEN --- */
+.dashboard-dual { display: flex; flex-direction: column; gap: 24px; }
+.split-view-container { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; width: 100%; }
+.split-view-container > div { min-width: 0; }
+
+.col-header { font-size: 20px; font-weight: 800; text-align: center; padding: 14px; background: var(--surface-solid); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 24px; letter-spacing: 0.1em; text-transform: uppercase; box-shadow: var(--sh-glass);}
+.col-header.pre { border-top: 4px solid #3B82F6; color: #3B82F6; }
+.col-header.post { border-top: 4px solid var(--purple); color: var(--purple); }
+
+/* Delta Report Table */
+.diff-summary-panel { background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 24px; box-shadow: var(--sh-glass); border-left: 4px solid var(--purple); overflow-x: auto; }
+.delta-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-family: var(--sans); font-size: 14px; }
+.delta-table th { background: var(--surface-hover); padding: 12px; text-align: left; font-weight: 800; color: var(--ink); border-bottom: 2px solid var(--border); text-transform: uppercase; font-size: 12px; white-space: nowrap; }
+.delta-table td { padding: 12px; border-bottom: 1px solid var(--border); color: var(--ink); vertical-align: middle; }
+.delta-table tr:last-child td { border-bottom: none; }
+.delta-alert { border: 2px solid var(--red) !important; box-shadow: 0 0 15px rgba(239, 68, 68, 0.2) !important; }
+
+/* SHARED CARD ELEMENTS */
+.card { position: relative; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--r); padding: 28px; box-shadow: var(--sh-glass); display: flex; flex-direction: column; transition: box-shadow 0.3s, border-color 0.3s, transform 0.3s; min-width: 0; }
+.card.interactive { cursor: default; }
+.card.interactive:hover { border-color: var(--purple-glow); box-shadow: var(--sh-lift); transform: translateY(-2px); }
+.card h2 { font-size: 13px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px;}
+.card h2::before { content: '>'; color: var(--purple); font-family: var(--mono); font-size: 16px;}
+
+.metric-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 10px; font-size: 14px; border-bottom: 1px dashed var(--border); border-radius: 8px; transition: all 0.3s; }
+.metric-row:last-child { border-bottom: none; }
+.metric-row:hover { background: var(--surface-hover); transform: translateX(6px); border-bottom-color: transparent;}
+.val-badge { font-weight: 700; font-family: var(--mono); background: var(--surface-hover); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); color: var(--purple); }
+
+.status-pill { padding: 6px 12px; border-radius: 100px; font-size: 11px; font-weight: 800; text-transform: uppercase; display: inline-block; text-align: center; letter-spacing: 0.05em; border: 1px solid transparent; white-space: nowrap; }
+.status-ok { background: var(--green-bg); color: var(--green); border-color: rgba(16, 185, 129, 0.2); }
+.status-warn { background: var(--amber-bg); color: var(--amber); border-color: rgba(245, 158, 11, 0.2); }
+.status-err { background: var(--red-bg); color: var(--red); border-color: rgba(239, 68, 68, 0.2); }
+.status-neutral { background: var(--surface-hover); color: var(--ink-muted); border-color: var(--border); }
+
+.data-bar-bg { width: 120px; height: 8px; background: var(--border); border-radius: 100px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 10px; }
+.data-bar-fill { height: 100%; border-radius: 100px; background: linear-gradient(90deg, var(--purple), var(--green)); transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1); width: 0%; }
+.data-bar-fill.blue { background: linear-gradient(90deg, #3B82F6, var(--purple)); }
+
+.success-banner { display: flex; align-items: center; padding: 16px 20px; background: var(--green-bg); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 12px; margin-bottom: 12px;}
+.success-banner.purple { background: var(--purple-lt); border-color: rgba(124, 58, 237, 0.2); }
+.sb-text { font-size: 15px; font-weight: 800; color: var(--green); }
+.sb-text.purple { color: var(--purple); }
+.sb-subtext { font-size: 12px; color: var(--ink-muted); margin-top: 4px; font-weight: 500; font-family: var(--mono); }
+
+.pulse-ring { position: relative; width: 44px; height: 44px; background: var(--green); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; margin-right: 18px; flex-shrink: 0; }
+.pulse-ring.purple { background: var(--purple); }
+.pulse-ring::before, .pulse-ring::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; border: 2px solid var(--green); animation: radarPulse 2s cubic-bezier(0.1, 0.7, 0.3, 1) infinite; opacity: 0; }
+.pulse-ring.purple::before, .pulse-ring.purple::after { border-color: var(--purple); }
+.pulse-ring::after { animation-delay: 1s; }
+.checkmark-draw path { stroke-dasharray: 50; stroke-dashoffset: 50; animation: drawCheck 0.6s ease forwards; animation-delay: 0.3s; }
+@keyframes drawCheck { to { stroke-dashoffset: 0; } }
+@keyframes radarPulse { 0% { transform: scale(0.8); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
+
+/* MAGICAL ACCORDION ENGINE */
+.log-accordion { margin-top: 12px; width: 100%; }
+.log-toggle { background: var(--surface-hover); border: 1px solid var(--border); color: var(--ink); padding: 10px 16px; width: 100%; border-radius: 8px; font-family: var(--sans); font-size: 13px; font-weight: 800; text-transform: uppercase; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); letter-spacing: 0.05em; }
+.log-toggle:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-lt); transform: translateY(-1px); box-shadow: 0 4px 12px var(--purple-glow); }
+.log-toggle.active { border-color: var(--purple); color: var(--purple); background: var(--purple-lt); box-shadow: inset 0 2px 4px rgba(0,0,0,0.02), 0 4px 15px var(--purple-glow); }
+.log-toggle svg.chevron { width: 18px; height: 18px; transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.log-toggle.active svg.chevron { transform: rotate(180deg); }
+
+.log-content { max-height: 0; overflow: hidden; transition: max-height 0.6s cubic-bezier(0.25, 1, 0.5, 1); }
+.log-content.open { max-height: 2500px; }
+
+.magical-inner { padding-top: 12px; opacity: 0; transform: translateY(-15px) scale(0.98); transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.log-content.open .magical-inner { opacity: 1; transform: translateY(0) scale(1); transition-delay: 0.1s; }
+
+.log-content pre { font-family: var(--mono); font-size: 11px; background: var(--surface-hover); padding: 14px; border-radius: 8px; border: 1px solid var(--border); color: var(--ink-muted); overflow: auto; max-height: 400px; margin: 0; box-shadow: inset 0 2px 5px rgba(0,0,0,0.02); white-space: pre; }
+
+/* Large Graphics for Single Mode */
+.multi-donut-wrapper { position: relative; width: 220px; height: 220px; border-radius: 50%; display: flex; justify-content: center; align-items: center; margin: 0 auto; box-shadow: 0 8px 24px rgba(0,0,0,0.06); background: var(--surface-solid); }
+.multi-donut-hole { width: 140px; height: 140px; background: var(--surface-solid); border-radius: 50%; position: absolute; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; box-shadow: inset 0 2px 10px rgba(0,0,0,0.04); border: 1px solid var(--border); }
+.donut-segment { transition: stroke-width 0.2s, filter 0.2s; cursor: crosshair; }
+.donut-segment:hover { stroke-width: 32px !important; filter: brightness(1.2); }
+
+.storage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; }
+.pie-wrapper { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--surface-solid); padding: 24px; border-radius: 16px; border: 1px solid var(--border); transition: transform 0.3s; }
+.pie-wrapper:hover { transform: scale(1.04); border-color: var(--purple); box-shadow: 0 10px 30px var(--purple-glow); }
+
+.legend-container { display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 13px; font-family: var(--mono); }
+.legend-item { display: flex; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); border-radius: 8px; }
+.legend-color { width: 14px; height: 14px; border-radius: 4px; margin-right: 12px; flex-shrink: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+/* Table Specifics */
+.intf-search-box { width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; font-family: var(--sans); font-weight: 600; font-size: 13px; background: var(--surface-hover); color: var(--ink); margin-bottom: 8px; transition: all 0.3s; }
+.intf-search-box:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-glow); background: var(--surface-solid); }
+
+.interface-tables-container { width: 100%; overflow-x: auto; }
+.interface-table { width: 100%; border-collapse: separate; border-spacing: 0; font-family: var(--mono); font-size: 12px; margin: 0; }
+.interface-table thead th { position: sticky; top: 0; z-index: 10; background: var(--surface-hover); padding: 10px; font-family: var(--sans); font-size: 11px; text-transform: uppercase; border-bottom: 2px solid var(--border); white-space: nowrap;}
+.interface-table td { padding: 10px; border-bottom: 1px solid var(--border); background: var(--surface-solid); vertical-align: middle; transition: background 0.2s; white-space: nowrap;}
+.interface-table tr:hover td { background: var(--purple-lt); }
+
+.sortable-header { cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: rgba(124, 58, 237, 0.1); border-radius: 6px; color: var(--purple); transition: all 0.2s; margin-left: -4px;}
+.sortable-header:hover { background: rgba(124, 58, 237, 0.2); }
+
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-family: var(--mono); font-size: 13px; margin-top: 10px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+th { text-align: left; padding: 14px; background: var(--surface-hover); font-family: var(--sans); font-weight: 800; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+td { padding: 14px; border-bottom: 1px solid var(--border); background: var(--surface-solid); }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--purple); }
+</style>
+</head>
+<body>
+
+<div id="page-transition" class="is-loading">
+  <div class="pt-panel pt-panel-3"></div><div class="pt-panel pt-panel-2"></div><div class="pt-panel pt-panel-1"></div>
+</div>
+
+<div class="bg-mesh"></div>
+
+<header>
+  <div style="display: flex; align-items: center; gap: 24px;">
+    <a href="#" onclick="goBackToCore(event)" class="cortex-back-btn" title="Return to Cortex Core">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg> Back to Cortex Core
+    </a>
+    <div style="width:1px; height:30px; background:var(--border); margin: 0 -8px;"></div>
+    <h1>Health Check <em>Analyzer</em></h1>
+  </div>
+  <div class="header-controls">
+    <button class="cortex-btn" id="resetBtn" onclick="resetApp()" style="display:none;">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Reset Uploads
+    </button>
+    <button class="cortex-btn export" id="exportBtn" onclick="exportToPDF()" style="display:none;">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m7-7l5 5 5-5M12 15V3"></path></svg> Export PDF Report
+    </button>
+    <div class="theme-toggle" onclick="toggleTheme()" title="Toggle Theme">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path></svg>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- UPLOAD VIEW -->
+  <div id="uploadView">
+    <div class="upload-layout">
+      <!-- PRE MW -->
+      <div class="upload-panel">
+        <div class="upload-title pre">Pre-MW State (RSI 1)</div>
+        <div class="file-drop-zone" onclick="document.getElementById('filePre').click()">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+          <p>Upload Pre-MW RSI (.txt, .log)</p>
+        </div>
+        <input type="file" id="filePre" accept=".txt,.log,.rsi" style="display:none;" onchange="handleFile(event, 'pre')">
+        <div id="status-pre" class="file-status"></div>
+
+        <span class="input-hint">Logical Routing (Paste BGP, OSPF, IS-IS outputs here)</span>
+        <textarea id="textRoutingPre" class="text-input-box" placeholder="e.g. show bgp summary, show ospf neighbor"></textarea>
+        
+        <span class="input-hint">Optical Physical Thresholds (Paste 'show interfaces diagnostics optics')</span>
+        <textarea id="textOpticsPre" class="text-input-box" placeholder="e.g. show interfaces diagnostics optics"></textarea>
+      </div>
+
+      <!-- POST MW -->
+      <div class="upload-panel">
+        <div class="upload-title post">Post-MW State (RSI 2) <span style="font-size:11px; font-weight:700; background:var(--surface-hover); padding:4px 10px; border-radius:6px; border:1px solid var(--border);">Optional</span></div>
+        <div class="file-drop-zone" onclick="document.getElementById('filePost').click()">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+          <p>Upload Post-MW RSI (.txt, .log)</p>
+        </div>
+        <input type="file" id="filePost" accept=".txt,.log,.rsi" style="display:none;" onchange="handleFile(event, 'post')">
+        <div id="status-post" class="file-status"></div>
+
+        <span class="input-hint">Logical Routing (Paste Post-MW outputs here)</span>
+        <textarea id="textRoutingPost" class="text-input-box" placeholder="e.g. show bgp summary, show ospf neighbor"></textarea>
+        
+        <span class="input-hint">Optical Physical Thresholds (Paste Post-MW optics)</span>
+        <textarea id="textOpticsPost" class="text-input-box" placeholder="e.g. show interfaces diagnostics optics"></textarea>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="runAnalysis()">Execute Deep Analysis</button>
+  </div>
+
+  <!-- LOADER -->
+  <section id="loader" class="loading-wrapper">
+    <h3 style="font-size:24px; font-weight:800; margin-bottom: 20px;">Executing Cortex Architecture Scan...</h3>
+    <div class="progress-container"><div id="loadBar" class="progress-bar"></div></div>
+  </section>
+
+  <!-- REPORT DASHBOARD -->
+  <div id="reportContainer" class="report-container">
+    
+    <div id="diffSummary" class="diff-summary-panel" style="display:none;">
+      <h2 style="font-size:18px; font-weight:800; border-bottom:2px solid var(--border); padding-bottom:12px; margin-bottom:20px;">Automated Post-MW State Delta</h2>
+      <div id="diffLog"></div>
+    </div>
+
+    <!-- Container swapped via JS based on Single/Dual Mode -->
+    <div id="dynamicLayout" class="dashboard-single"></div>
+
+  </div>
+</main>
+
+<script>
+window.addEventListener('load', () => {
+  const pt = document.getElementById('page-transition');
+  if(pt) {
+    pt.classList.add('is-loaded');
+    setTimeout(() => { pt.style.display = 'none'; }, 1000);
+  }
+});
+
+window.goBackToCore = function(e) {
+  e.preventDefault();
+  const pt = document.getElementById('page-transition');
+  if (pt) {
+    pt.style.display = 'flex'; void pt.offsetWidth;
+    pt.classList.remove('is-loaded'); pt.classList.add('is-leaving');
+    setTimeout(() => {
+      if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'index.html'; }
+    }, 900);
+  } else {
+    if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'index.html'; }
+  }
+};
+
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    const pt = document.getElementById('page-transition');
+    if (pt) {
+        pt.style.display = 'flex'; pt.classList.remove('is-leaving'); pt.classList.add('is-loaded');
+        setTimeout(() => { pt.style.display = 'none'; }, 1000);
+    }
+  }
+});
+
+function toggleTheme() { document.body.classList.toggle('dark-theme'); }
+
+function toggleAccordion(btn) { 
+  const content = btn.nextElementSibling; 
+  btn.classList.toggle('active');
+  content.classList.toggle('open'); 
+}
+
+function animateValue(obj, start, end, duration) {
+  let startTimestamp = null;
+  const step = (timestamp) => {
+    if (!startTimestamp) startTimestamp = timestamp;
+    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    obj.innerHTML = Math.floor(ease * (end - start) + start);
+    if (progress < 1) window.requestAnimationFrame(step);
+    else obj.innerHTML = end;
+  };
+  window.requestAnimationFrame(step);
+}
+
+function triggerCounters() {
+  document.querySelectorAll('.animated-counter').forEach(el => animateValue(el, 0, parseFloat(el.getAttribute('data-target')), 1200));
+  setTimeout(() => { document.querySelectorAll('.data-bar-fill').forEach(el => { el.style.width = el.getAttribute('data-width'); }); }, 200);
+}
+
+function sortIntfTable(btn) {
+  let table = btn.closest('table');
+  let tbody = table.querySelector('tbody');
+  let rows = Array.from(tbody.querySelectorAll('tr'));
+  let isDesc = table.getAttribute('data-sort') === 'desc';
+
+  rows.sort((a, b) => {
+    let valA = a.cells[2].textContent.trim().toUpperCase();
+    let valB = b.cells[2].textContent.trim().toUpperCase();
+    if (valA < valB) return isDesc ? -1 : 1;
+    if (valA > valB) return isDesc ? 1 : -1;
+    return 0;
+  });
+
+  table.setAttribute('data-sort', isDesc ? 'asc' : 'desc');
+  btn.innerHTML = `Link State ${isDesc ? '↓' : '↑'}`;
+
+  rows.forEach(row => tbody.appendChild(row));
+}
+
+let filesData = { pre: null, post: null };
+let parsedMetrics = { pre: {}, post: {} };
+
+function handleFile(event, type) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    filesData[type] = e.target.result;
+    let statEl = document.getElementById(`status-${type}`);
+    statEl.innerHTML = `<span style="display:flex; align-items:center; gap:8px;"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg> ${file.name} Attached</span> <button class="remove-file-btn" onclick="removeFile('${type}')"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg> Remove</button>`;
+    statEl.classList.remove('removing');
+    statEl.style.display = 'flex';
+  };
+  reader.readAsText(file);
+}
+
+function removeFile(type) {
+  let statEl = document.getElementById(`status-${type}`);
+  statEl.classList.add('removing');
+  
+  setTimeout(() => {
+    filesData[type] = null;
+    document.getElementById(`file${type.charAt(0).toUpperCase() + type.slice(1)}`).value = "";
+    statEl.style.display = 'none';
+    statEl.innerHTML = "";
+    statEl.classList.remove('removing');
+  }, 400); 
+}
+
+function resetApp() {
+  document.getElementById('reportContainer').style.display = 'none';
+  document.getElementById('uploadView').style.display = 'block';
+  document.getElementById('resetBtn').style.display = 'none';
+  document.getElementById('exportBtn').style.display = 'none';
+}
+
+function parseSection(text, commandName) {
+  if(!text) return "";
+  try {
+    let escapedCmd = commandName.replace(/\s*no-forwarding/gi, "").trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let match = new RegExp(escapedCmd + "(?:\\s+no-forwarding)?\\s*\\n", "i").exec(text);
+    if (!match) return "";
+    let start = match.index + match[0].length;
+    let slice = text.substring(start);
+    let endMatch = slice.match(/\n(?:[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+>|-------------|\{master\}|\{backup\})/);
+    if (endMatch) return slice.substring(0, endMatch.index).trim();
+    return slice.trim();
+  } catch (e) { return ""; }
+}
+
+const eolDatabase = {"25.4":{"eoe":"12/22/2030","eos":"06/22/2031","type":"EOL"},"25.2":{"eoe":"06/30/2030","eos":"12/30/2030","type":"EEOL"},"24.4":{"eoe":"12/29/2029","eos":"06/29/2030","type":"EEOL"},"24.2":{"eoe":"07/19/2029","eos":"01/19/2030","type":"EEOL"},"23.4":{"eoe":"12/26/2028","eos":"06/26/2029","type":"EEOL"},"23.2":{"eoe":"06/23/2028","eos":"12/23/2028","type":"EEOL"},"23.1":{"eoe":"12/31/2023","eos":"03/31/2024","type":"EOL"},"22.4":{"eoe":"12/22/2025","eos":"06/22/2026","type":"EEOL"},"22.3":{"eoe":"09/28/2024","eos":"03/28/2025","type":"EOL"},"22.2":{"eoe":"06/23/2025","eos":"12/23/2025","type":"EEOL"},"22.1":{"eoe":"03/24/2024","eos":"09/24/2024","type":"EOL"},"21.4":{"eoe":"12/20/2024","eos":"06/20/2025","type":"EEOL"},"21.3":{"eoe":"09/23/2023","eos":"03/23/2024","type":"EOL"},"21.2":{"eoe":"06/29/2024","eos":"12/29/2024","type":"EEOL"},"21.1":{"eoe":"03/25/2023","eos":"09/25/2023","type":"EOL"}};
+
+function wrapCard(id, title, content, isWide, mode) {
+  if (mode === 'single') return `<div class="card-wrapper ${isWide ? 'card-wide' : ''}"><div class="card interactive" id="${id}"><h2>${title}</h2>${content}</div></div>`;
+  return `<div class="card interactive" id="${id}"><h2>${title}</h2>${content}</div>`;
+}
+
+function filterInterfaces(inputElem, side) {
+   let filter = inputElem.value.toUpperCase();
+   let container = document.getElementById('intf-container-' + side);
+   if (!container) return;
+   let sections = container.querySelectorAll('.intf-section');
+   sections.forEach(sec => {
+      let rows = sec.querySelectorAll('tbody tr');
+      let visibleCount = 0;
+      rows.forEach(row => {
+         let txt = row.cells[0].textContent || row.cells[0].innerText;
+         if (txt.toUpperCase().indexOf(filter) > -1) {
+            row.style.display = "";
+            visibleCount++;
+         } else {
+            row.style.display = "none";
+         }
+      });
+      
+      let toggleBtn = sec.querySelector('.log-toggle');
+      let content = sec.querySelector('.log-content');
+      
+      if (filter.length > 0 && visibleCount > 0) {
+         toggleBtn.classList.add('active');
+         content.classList.add('open');
+      }
+      
+      sec.style.display = visibleCount === 0 ? "none" : "";
+   });
+}
+
+function filterLicenses(inputElem, side) {
+  let filter = inputElem.value.toUpperCase();
+  let container = document.getElementById('lic-container-' + side);
+  if (!container) return;
+  let rows = container.querySelectorAll('tbody tr');
+  rows.forEach(row => {
+    let txt = row.cells[0].textContent || row.cells[0].innerText;
+    row.style.display = txt.toUpperCase().indexOf(filter) > -1 ? "" : "none";
+  });
+}
+
+function generateDashboardHTML(rawText, routingText, opticsText, mode, side) {
+  let html = "";
+  const hPreview = rawText.substring(0, 100000);
+  const prefix = mode === 'dual' ? `card-${side}-` : `card-`;
+
+  // 1. IDENTITY + EOL/EEOL RESTORED
+  let host = (hPreview.match(/Hostname:\s*([^\n\r]+)/i)||[, "N/A"])[1].trim();
+  let mod = (hPreview.match(/Model:\s*([^\n\r]+)/i)||[, "N/A"])[1].trim();
+  let version = (hPreview.match(/Junos:\s*([^\n\r]+)/i)||[, "Unknown"])[1].trim();
+  let baseBranchKey = (version.match(/^(\d+\.\d+)/)||[, "23.4"])[1];
+  let eoe = "N/A", eos = "N/A", releaseType = "Standard Release Train";
+  if (eolDatabase[baseBranchKey]) { eoe = eolDatabase[baseBranchKey].eoe; eos = eolDatabase[baseBranchKey].eos; releaseType = eolDatabase[baseBranchKey].type; }
+
+  html += wrapCard(prefix+"identity", "DEVICE IDENTITY AND JUNOS PROFILE", `
+    <div class="metric-row"><span>Hostname</span><span class="val-badge">${host}</span></div>
+    <div class="metric-row"><span>Model</span><span class="val-badge">${mod.toUpperCase()}</span></div>
+    <div class="metric-row"><span>Junos Version</span><span class="val-badge">${version}</span></div>
+    <div class="metric-row"><span>Release Type</span><span class="status-pill status-ok">${releaseType}</span></div>
+    <div class="metric-row"><span>End of Engineering (EoE)</span><span class="val-badge">${eoe}</span></div>
+    <div class="metric-row"><span>End of Support (EoS)</span><span class="val-badge">${eos}</span></div>
+  `, false, mode);
+
+  // 2. GUARDRAILS
+  let alrm = parseSection(rawText, "show chassis alarms");
+  let hasAlrm = (alrm && !alrm.includes("No alarms currently active") && alrm.length > 5);
+  parsedMetrics[side].alarmCount = hasAlrm ? (alrm.split('\n').length - 1) : 0;
+  
+  let core = parseSection(rawText, "show system core-dumps"), cores = [];
+  if (core) core.split('\n').forEach(l => { if (l.trim() && !l.includes("No such file") && !l.includes("show system") && l.includes("/")) cores.push(l.trim()); });
+  parsedMetrics[side].coreCount = cores.length;
+
+  let alarmHtml = hasAlrm ? `<div class="status-pill status-err" style="width:100%; margin-bottom:10px; padding:8px;">ACTIVE ALARMS PRESENT:</div><div class="log-accordion" style="margin-bottom:16px;"><button class="log-toggle" onclick="toggleAccordion(this)"><span>View Raw Logs</span><svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg></button><div class="log-content"><div class="magical-inner"><pre>${alrm.trim()}</pre></div></div></div>` : `<div class="success-banner"><div class="pulse-ring"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div><div><div class="sb-text">NO ALARMS ACTIVE ON DEVICE</div><div class="sb-subtext">System error buffers are clear.</div></div></div>`;
+  let coreHtml = (cores.length > 0) ? `<span class="status-pill status-warn" style="display:block; margin-bottom:8px;">CORE DUMP DETECTED</span><div class="log-accordion"><button class="log-toggle" onclick="toggleAccordion(this)"><span>View Raw Logs</span><svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg></button><div class="log-content"><div class="magical-inner"><pre>${cores.join('\n')}</pre></div></div></div>` : `<div class="success-banner"><div class="pulse-ring"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div><div><div class="sb-text">NO SYSTEM CORE DUMPS PRESENT</div><div class="sb-subtext">Kernel paths execution nominal.</div></div></div>`;
+  
+  html += wrapCard(prefix+"guardrails", "PLATFORM OPERATIONS GUARDRAILS", `<div style="margin-bottom:24px;"><h3 style="font-size:12px; color:var(--ink-muted); margin-bottom:12px; border-bottom:1px solid var(--border); padding-bottom:6px;">1. CHASSIS ALARMS STATUS</h3>${alarmHtml}</div><div><h3 style="font-size:12px; color:var(--ink-muted); margin-bottom:12px; border-bottom:1px solid var(--border); padding-bottom:6px;">2. SYSTEM CORE DUMPS STATUS</h3>${coreHtml}</div>`, false, mode);
+
+  // 15. SYSTEM LICENSES
+  let licSec = parseSection(rawText, "show system license");
+  let licUsageList = [];
+  let licInstalledList = [];
+
+  if (licSec) {
+    let parts = licSec.split(/Licenses installed:/i);
+    let usagePart = parts[0];
+    let installedPart = parts.length > 1 ? parts[1] : "";
+
+    usagePart.split('\n').forEach(line => {
+      let l = line.trim();
+      if (!l || l.startsWith("License usage") || l.startsWith("Licensed") || l.startsWith("Feature") || l.startsWith("Feature name")) return;
+      let m = l.match(/^(.+?)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+.*)$/);
+      if (m) {
+        licUsageList.push({
+          name: m[1].trim(),
+          used: parseInt(m[2]),
+          installed: parseInt(m[3]),
+          needed: parseInt(m[4]),
+          expiry: m[5].trim()
+        });
+      }
+    });
+
+    if (installedPart) {
+      let idMatches = installedPart.matchAll(/License identifier:\s*([^\n\r]+)/gi);
+      for (const match of idMatches) {
+        licInstalledList.push(match[1].trim());
+      }
+    }
+  }
+  parsedMetrics[side].licenseIds = licInstalledList;
+
+  let licHtml = "";
+  if (licUsageList.length > 0 || licInstalledList.length > 0) {
+    let invalidCount = licUsageList.filter(l => l.needed > 0 || l.expiry.toLowerCase().includes('invalid')).length;
+
+    licHtml += `<div style="display:flex; gap:12px; margin-bottom:16px;">
+      <div style="flex:1; background:var(--surface-hover); border:1px solid var(--border); border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700; font-size:12px; color:var(--ink-muted); text-transform:uppercase;">Licensed Features</span>
+        <span style="font-family:var(--mono); font-weight:800; font-size:16px; color:var(--purple);">${licUsageList.length}</span>
+      </div>
+      <div style="flex:1; background:${invalidCount>0?'var(--red-bg)':'var(--green-bg)'}; border:1px solid${invalidCount>0?'rgba(239,68,68,0.2)':'rgba(16,185,129,0.2)'}; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:800; font-size:12px; color:${invalidCount>0?'var(--red)':'var(--green)'}; text-transform:uppercase;">Invalid / Needed</span>
+        <span style="font-family:var(--mono); font-weight:800; font-size:16px; color:${invalidCount>0?'var(--red)':'var(--green)'};">${invalidCount}</span>
+      </div>
+      <div style="flex:1; background:var(--surface-hover); border:1px solid var(--border); border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700; font-size:12px; color:var(--ink-muted); text-transform:uppercase;">Installed Keys</span>
+        <span style="font-family:var(--mono); font-weight:800; font-size:16px; color:var(--purple);">${licInstalledList.length}</span>
+      </div>
+    </div>`;
+
+    licHtml += `<div class="log-accordion" style="margin-top:0; margin-bottom:12px;">
+      <button class="log-toggle active" onclick="toggleAccordion(this)">
+        <span>1. LICENSE USAGE BREAKDOWN <span style="background:var(--surface-solid); color:var(--purple); padding:2px 8px; border-radius:10px; font-size:11px; margin-left:8px; border:1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02);">${licUsageList.length}</span></span>
+        <svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+      </button>
+      <div class="log-content open">
+        <div class="magical-inner" style="padding-top:8px;">
+          <input type="text" class="intf-search-box" placeholder="Search feature name (e.g. bgp, l3vpn, vxlan)..." onkeyup="filterLicenses(this, '${side}')">
+          <div id="lic-container-${side}" style="max-height: 350px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-solid);">
+            <table class="interface-table" style="border:none; margin:0;">
+              <thead>
+                <tr>
+                  <th>Feature Name</th>
+                  <th>Used</th>
+                  <th>Installed</th>
+                  <th>Needed</th>
+                  <th>Expiry Status</th>
+                </tr>
+              </thead>
+              <tbody>`;
+    licUsageList.forEach(item => {
+      let isInv = item.needed > 0 || item.expiry.toLowerCase().includes('invalid');
+      let stClass = isInv ? 'status-err' : (item.expiry.toLowerCase().includes('permanent') ? 'status-ok' : 'status-warn');
+      licHtml += `<tr>
+        <td><strong>${item.name}</strong></td>
+        <td>${item.used}</td>
+        <td>${item.installed}</td>
+        <td>${item.needed > 0 ? `<span style="color:var(--red); font-weight:800;">${item.needed}</span>` : item.needed}</td>
+        <td><span class="status-pill ${stClass}">${item.expiry}</span></td>
+      </tr>`;
+    });
+    licHtml += `</tbody></table></div></div></div></div>`;
+
+    licHtml += `<div class="log-accordion" style="margin-top:0;">
+      <button class="log-toggle" onclick="toggleAccordion(this)">
+        <span>2. LICENSES INSTALLED (KEYS) <span style="background:var(--surface-solid); color:var(--purple); padding:2px 8px; border-radius:10px; font-size:11px; margin-left:8px; border:1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02);">${licInstalledList.length}</span></span>
+        <svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+      </button>
+      <div class="log-content">
+        <div class="magical-inner" style="padding-top:8px;">`;
+    if (licInstalledList.length > 0) {
+      licHtml += `<div style="display:flex; flex-direction:column; gap:8px;">`;
+      licInstalledList.forEach(id => {
+        licHtml += `<div class="metric-row" style="background:var(--surface-solid); border:1px solid var(--border); padding:12px 16px;">
+          <span>License Identifier</span>
+          <span class="val-badge" style="font-size:13px; color:var(--purple);">${id}</span>
+        </div>`;
+      });
+      licHtml += `</div>`;
+    } else {
+      licHtml += `<div class="status-pill status-warn" style="display:block; padding:12px; text-align:center;">NO INSTALLED LICENSES PRESENT (Licenses installed: none)</div>`;
+    }
+    licHtml += `</div></div></div>`;
+
+  } else {
+    licHtml = `<div class="success-banner"><div class="sb-text">SYSTEM LICENSE OUTPUT NOT AVAILABLE</div></div>`;
+  }
+  html += wrapCard(prefix+"licenses", "SYSTEM LICENSES & USAGE", licHtml, true, mode);
+
+  // 3 & 4. LOGICAL ROUTING & OPTICS 
+  if (routingText && routingText.trim().length > 0) {
+    let bgp = (routingText.match(/Establ/g) || []).length, ospf = (routingText.match(/Full/g) || []).length, isis = (routingText.match(/\bUp\b/g) || []).length;
+    parsedMetrics[side].bgp = bgp; parsedMetrics[side].ospf = ospf; parsedMetrics[side].isis = isis;
+    html += wrapCard(prefix+"routing", "LOGICAL ROUTING ADJACENCIES", `<div class="metric-row"><span>BGP (Established)</span><div style="display:flex;align-items:center;"><div class="data-bar-bg"><div class="data-bar-fill blue" data-width="${Math.min(bgp*5,100)}%"></div></div><span class="val-badge"><span class="animated-counter" data-target="${bgp}">0</span></span></div></div><div class="metric-row"><span>OSPF (Full)</span><div style="display:flex;align-items:center;"><div class="data-bar-bg"><div class="data-bar-fill blue" data-width="${Math.min(ospf*5,100)}%"></div></div><span class="val-badge"><span class="animated-counter" data-target="${ospf}">0</span></span></div></div><div class="metric-row"><span>IS-IS (Up)</span><div style="display:flex;align-items:center;"><div class="data-bar-bg"><div class="data-bar-fill blue" data-width="${Math.min(isis*5,100)}%"></div></div><span class="val-badge"><span class="animated-counter" data-target="${isis}">0</span></span></div></div>`, false, mode);
+  }
+  if (opticsText && opticsText.trim().length > 0) {
+    let lowRx = (opticsText.match(/-\d{2}\.\d+/g) || []).filter(val => parseFloat(val) <= -12.0).length;
+    parsedMetrics[side].optics = lowRx;
+    html += wrapCard(prefix+"optics", "OPTICAL POWER THRESHOLDS", `<div class="metric-row"><span>Critical Rx Power (≤ -12dBm)</span><span class="status-pill ${lowRx > 0 ? 'status-err' : 'status-ok'}">${lowRx} Detected</span></div><div class="log-accordion"><button class="log-toggle" onclick="toggleAccordion(this)"><span>View Rx Logs</span><svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg></button><div class="log-content"><div class="magical-inner"><pre>${opticsText}</pre></div></div></div>`, false, mode);
+  }
+
+  // 14. INTERFACE STATISTICS
+  let intfSec = parseSection(rawText, "show interfaces extensive");
+  let intfMap = new Map();
+  if (intfSec) {
+    let lines = intfSec.split('\n');
+    let curIntf = null;
+    for (let i = 0; i < lines.length; i++) {
+      let l = lines[i].trim();
+      if (l.startsWith("Physical interface:") || l.startsWith("Logical interface:")) {
+        if (curIntf) {
+          if (!intfMap.has(curIntf.name)) intfMap.set(curIntf.name, curIntf);
+          else {
+            let ex = intfMap.get(curIntf.name);
+            if (ex.flap === "N/A" && curIntf.flap !== "N/A") ex.flap = curIntf.flap;
+            if (ex.state === "N/A" && curIntf.state !== "N/A") ex.state = curIntf.state;
+            if (ex.admin === "N/A" && curIntf.admin !== "N/A") ex.admin = curIntf.admin;
+          }
+        }
+        let nMatch = l.match(/(?:Physical|Logical) interface:?\s*([a-zA-Z0-9\-\/\.\:]+)/);
+        let sMatch = l.match(/Physical link is\s+(Up|Down)/i);
+        let aState = "N/A";
+        if (l.toLowerCase().includes("administratively down")) aState = "Down";
+        else if (l.toLowerCase().includes("enabled")) aState = "Up";
+
+        curIntf = {
+          name: nMatch ? nMatch[1] : "Unknown",
+          admin: aState,
+          state: sMatch ? sMatch[1] : (l.includes(" Up ") ? "Up" : (l.includes(" Down ") ? "Down" : "N/A")),
+          flap: "N/A"
+        };
+      } else if (curIntf && l.startsWith("Flags:") && curIntf.state === "N/A") {
+        let fMatch = l.match(/Flags:.*?\b(Up|Down)\b/i);
+        if (fMatch) curIntf.state = fMatch[1];
+      } else if (curIntf && l.startsWith("Last flapped")) {
+        let fMatch = l.match(/Last flapped\s*:\s*(.+)/i);
+        if (fMatch) curIntf.flap = fMatch[1].trim();
+      }
+    }
+    if (curIntf) {
+      if (!intfMap.has(curIntf.name)) intfMap.set(curIntf.name, curIntf);
+      else {
+        let ex = intfMap.get(curIntf.name);
+        if (ex.flap === "N/A" && curIntf.flap !== "N/A") ex.flap = curIntf.flap;
+        if (ex.state === "N/A" && curIntf.state !== "N/A") ex.state = curIntf.state;
+        if (ex.admin === "N/A" && curIntf.admin !== "N/A") ex.admin = curIntf.admin;
+      }
+    }
+  }
+  let intfList = Array.from(intfMap.values());
+  parsedMetrics[side].interfaces = intfList;
+
+  let intfHtml = "";
+  if (intfList.length > 0) {
+    intfHtml += `<input type="text" class="intf-search-box" placeholder="Search interface by name (e.g. xe-2/0/3)..." onkeyup="filterInterfaces(this, '${side}')">`;
+    intfHtml += `<div class="interface-tables-container" id="intf-container-${side}">`;
+    
+    const renderTable = (title, list) => {
+      if(list.length === 0) return "";
+      let cUp = list.filter(i => i.state.toLowerCase() === 'up').length;
+      let cDn = list.filter(i => i.state.toLowerCase() === 'down').length;
+      
+      let t = `<div class="intf-section log-accordion" style="margin-top:0; margin-bottom:12px;">
+                 <button class="log-toggle" onclick="toggleAccordion(this)">
+                   <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                     <span>${title} <span style="background:var(--surface-solid); color:var(--purple); padding:2px 8px; border-radius:10px; font-size:11px; margin-left:4px; border:1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02);">${list.length}</span></span>
+                     <div style="display:flex; gap:6px;">
+                       <span style="background:var(--green-bg); color:var(--green); padding:2px 8px; border-radius:10px; font-size:10px; font-weight:800; border:1px solid rgba(16,185,129,0.2);">UP: ${cUp}</span>
+                       <span style="background:var(--red-bg); color:var(--red); padding:2px 8px; border-radius:10px; font-size:10px; font-weight:800; border:1px solid rgba(239,68,68,0.2);">DOWN: ${cDn}</span>
+                     </div>
+                   </div>
+                   <svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                 </button>
+                 <div class="log-content">
+                   <div class="magical-inner" style="padding-top:8px;">
+                     <div style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); background: var(--surface-solid);">
+                       <table class="interface-table" data-sort="desc" style="border:none; margin:0; box-shadow:none;">
+                         <thead>
+                           <tr>
+                             <th>Name</th>
+                             <th>Admin State</th>
+                             <th style="padding: 8px 10px;"><span class="sortable-header" onclick="sortIntfTable(this)" title="Sort by Link State">Link State ↕</span></th>
+                             <th>Last Flapped</th>
+                           </tr>
+                         </thead>
+                         <tbody>`;
+      list.forEach(i => {
+         let adClass = i.admin.toLowerCase() === 'up' ? 'status-ok' : (i.admin.toLowerCase() === 'down' ? 'status-err' : 'status-neutral');
+         let stClass = i.state.toLowerCase() === 'up' ? 'status-ok' : (i.state.toLowerCase() === 'down' ? 'status-err' : 'status-neutral');
+         t += `<tr><td><strong>${i.name}</strong></td><td><span class="status-pill ${adClass}">${i.admin}</span></td><td><span class="status-pill ${stClass}">${i.state}</span></td><td>${i.flap}</td></tr>`;
+      });
+      t += `</tbody></table></div></div></div></div>`;
+      return t;
+    };
+    
+    let phys = [], logi = [], spec = [];
+    intfList.forEach(i => {
+       if (i.name.includes('.') || i.name.toLowerCase().startsWith('ae')) logi.push(i);
+       else if (/^(xe|ge|et|fe|cge|xle|mge)\b/i.test(i.name)) phys.push(i);
+       else spec.push(i);
+    });
+    
+    intfHtml += renderTable("Physical Interfaces", phys);
+    intfHtml += renderTable("Logical Interfaces", logi);
+    intfHtml += renderTable("Internal & Special Interfaces", spec);
+    intfHtml += `</div>`;
+  } else {
+    intfHtml = `<div class="success-banner"><div class="sb-text">NO INTERFACE DATA AVAILABLE</div></div>`;
+  }
+  html += wrapCard(prefix+"interfaces", "INTERFACE FLAP & LINK STATISTICS", intfHtml, true, mode);
+
+  // 10. ENVIRON
+  let env = parseSection(rawText, "show chassis environment");
+  let envMap = new Map();
+  if (env) {
+    env.split('\n').forEach(l => {
+      let m = l.trim().replace(/^(Temp|Power|Fans)\s+/, '');
+      if (!m || m.startsWith('Class') || m.startsWith('Item')) return;
+      let parts = m.split(/\s{2,}/);
+      if(parts.length < 2) return;
+      let itemName = parts[0].trim();
+      let status = parts[1].trim();
+      let measurement = parts.slice(2).join(' ').trim();
+      
+      let baseMatch = itemName.match(/^(CB\s*\d+|FPC\s*\d+|PEM\s*\d+|Routing Engine\s*\d+|Fan Tray\s*\d*|[\w\s]+Fan)/i);
+      if (baseMatch) {
+         let base = baseMatch[1].toUpperCase();
+         if (!envMap.has(base)) envMap.set(base, { status: "OK", subs: [] });
+         let group = envMap.get(base);
+         if (!status.toUpperCase().includes("OK")) group.status = "FAILED";
+         group.subs.push({ name: itemName, stat: status, meas: measurement });
+      }
+    });
+  }
+
+  let envH = "";
+  envMap.forEach((group, base) => {
+     let stClass = group.status === 'OK' ? 'status-ok' : 'status-err';
+     let subH = "";
+     group.subs.forEach(s => {
+         let sCls = s.stat.toUpperCase().includes("OK") ? "status-ok" : "status-err";
+         subH += `<tr><td><strong>${s.name}</strong></td><td><span class="status-pill ${sCls}">${s.stat}</span></td><td style="color:var(--ink-muted);">${s.meas}</td></tr>`;
+     });
+     
+     envH += `<div class="log-accordion" style="margin-top:0;">
+       <button class="log-toggle" onclick="toggleAccordion(this)">
+         <span style="display:flex; align-items:center; gap:8px;">${base}</span>
+         <div style="display:flex; align-items:center; gap:12px;">
+           <span class="status-pill ${stClass}">${group.status}</span>
+           <svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+         </div>
+       </button>
+       <div class="log-content">
+         <div class="magical-inner" style="padding-top:4px;">
+           <table class="interface-table" style="border:none; box-shadow:none; margin-top:0;">
+             <tbody>${subH}</tbody>
+           </table>
+         </div>
+       </div>
+     </div>`;
+  });
+  html += wrapCard(prefix+"env", "CHASSIS COMPONENTS ENVIRONMENTAL STATUS", `<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 16px;">${envH}</div>`, true, mode);
+
+  // 5. INVENTORY
+  let hwSec = parseSection(rawText, "show chassis hardware detail"), iGrp = {};
+  if (hwSec) hwSec.split('\n').forEach(l => { l = l.trim(); if (l.length > 20 && !l.startsWith("Hardware") && !l.startsWith("Item") && !l.startsWith("Chassis")) { let tm = l.match(/^(Routing Engine|FPC|CB|Fan Tray|PEM|Xcvr|PIC)/i); if(tm) { let type = tm[1].trim(); if(type.toUpperCase() === "XCVR") type = "SFP Transceiver"; if(type.toUpperCase() === "PIC") type = "PIC Module"; let cols = l.split(/\s{2,}/); if (cols.length >= 2) { let mod = cols[cols.length - 1].trim(); if(mod && !mod.includes("BUILTIN") && mod !== "NON-JNPR" && !mod.match(/^REV\s\d+/)) { if(!iGrp[type]) iGrp[type] = { total: 0, subs: {} }; iGrp[type].total++; iGrp[type].subs[mod] = (iGrp[type].subs[mod] || 0) + 1; } } } } });
+  let sumHtml = "";
+  for (const [type, data] of Object.entries(iGrp)) {
+    let sList = ""; for (const [sMod, cnt] of Object.entries(data.subs)) sList += `<li style="margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;"><span>• ${sMod}</span><span style="font-weight:700; background:var(--surface-hover); padding:2px 6px; border-radius:4px; font-size:11px; border:1px solid var(--border);">${cnt}x</span></li>`;
+    sumHtml += `<div style="background:var(--surface-solid); border:1px solid var(--border); padding:18px; border-radius:12px; transition: transform 0.2s;"><div style="display:flex; align-items:center; margin-bottom:12px;"><div style="background:linear-gradient(135deg, var(--purple), #3B82F6); color:#fff; font-weight:700; padding:4px 10px; border-radius:6px; margin-right:12px; font-size:14px; box-shadow: 0 4px 10px rgba(124,58,237,0.2);">${data.total}</div><span style="font-weight:800; font-size:13px; color:var(--ink);">${type.toUpperCase()} COMPONENTS</span></div><ul style="list-style:none; font-family:var(--sans); font-size:12px; color:var(--ink-muted); padding-left:4px;">${sList}</ul></div>`;
+  }
+  html += wrapCard(prefix+"inventory", "CHASSIS COMPONENTS INVENTORY & AGGREGATE SUMMARY", `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:20px;">${sumHtml}</div>`, true, mode);
+
+  // 6. RE STATUS
+  let reSec = parseSection(rawText, "show chassis routing-engine"), reH = "";
+  if (reSec) {
+    let slots = reSec.split(/Slot\s+(\d+):/i);
+    if(slots.length > 1) {
+      slots.shift();
+      for (let i = 0; i < slots.length; i += 2) {
+        let sid = slots[i].trim(), sD = slots[i+1];
+        let st = (sD.match(/Current state\s+([^\n\r]+)/i)||[, "Unknown"])[1].trim();
+        let mP = parseInt((sD.match(/Memory utilization\s+(\d+)\s+percent/i)||[, 0])[1]);
+        let upStr = (sD.match(/Uptime\s+([^\n\r]+)/i)||[, "N/A"])[1].trim();
+        let reb = (sD.match(/Last reboot reason\s+([^\n\r]+)/i)||[, "N/A"])[1].trim();
+        let cHtml = "";
+        if (st.toLowerCase().includes("master")) {
+          let c15 = 100 - parseInt((sD.match(/15 min CPU utilization:[\s\S]*?Idle\s+(\d+)\s+percent/i)||[, 100])[1]);
+          cHtml = `<div class="metric-row"><span>15 Min CPU Util.</span><span class="val-badge"><span class="animated-counter" data-target="${c15}">0</span>%</span></div>`;
+        } else {
+          let c5s = 100 - parseInt((sD.match(/5 sec CPU utilization:[\s\S]*?Idle\s+(\d+)\s+percent/i)||[, 100])[1]);
+          cHtml = `<div class="metric-row"><span>5 Sec CPU Util.</span><span class="val-badge"><span class="animated-counter" data-target="${c5s}">0</span>%</span></div>`;
+        }
+        reH += `<div style="border:1px solid var(--border); border-radius:12px; padding:20px; background:var(--surface-solid);"><h3 style="font-size:14px; color:var(--purple); font-weight:800; margin-bottom:12px; border-bottom:2px solid var(--border); padding-bottom:8px;">ROUTING ENGINE SLOT ${sid}</h3><div class="metric-row"><span>Current Status State</span><span class="status-pill ${st.toLowerCase().includes('master')?'status-ok':'status-warn'}">${st}</span></div><div class="metric-row"><span>Memory Utilized</span><div style="display:flex;align-items:center;"><div class="data-bar-bg" style="width:80px;"><div class="data-bar-fill" data-width="${mP}%"></div></div><span class="val-badge"><span class="animated-counter" data-target="${mP}">0</span>\%</span></div></div>${cHtml}<div class="metric-row"><span>System Uptime</span><span class="val-badge" style="font-size:11px;">${upStr}</span></div><div class="metric-row"><span>Last Reboot Reason</span><span class="val-badge" style="font-size:11px;" title="${reb}">${reb}</span></div></div>`;
+      }
+    }
+  }
+  html += wrapCard(prefix+"re", "ROUTING ENGINE STATUS", `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">${reH}</div>`, true, mode);
+
+  // 7. CPU PROCESSES
+  let proc = parseSection(rawText, "show system processes extensive"), procs = [], cList = ["#EF4444","#F59E0B","#10B981","#3B82F6","#8B5CF6"];
+  if(proc) proc.split('\n').forEach(l => { let p = l.trim().split(/\s+/), pS = p.find(x=>x.includes('%')); if(pS && p.length > 5 && !l.includes("idle{idle") && procs.length<5) procs.push({name:p[p.length-1], pct:parseFloat(pS)}); });
+  if(procs.length>0) {
+    let leg = "", tPct = 0;
+    if (mode === 'single') {
+      let svgC = `<circle cx="120" cy="120" r="90" fill="none" stroke="var(--border)" stroke-width="24" opacity="0.3"></circle>`, curD = 0;
+      procs.forEach((p,i) => { let c = 2*Math.PI*90, off = c - (p.pct/100)*c; tPct+=p.pct; if(p.pct>0) svgC += `<circle cx="120" cy="120" r="90" fill="none" stroke="${cList[i]}" stroke-width="24" stroke-dasharray="${c}" stroke-dashoffset="${off}" class="donut-segment" style="transform-origin:center; transform:rotate(${curD}deg);"></circle>`; curD += (p.pct/100*360); leg += `<div class="legend-item"><div class="legend-color" style="background:${cList[i]}"></div><div style="flex:1;"><code>${p.name}</code></div><div style="font-weight:700;">${p.pct.toFixed(2)}%</div></div>`; });
+      html += wrapCard(prefix+"cpu", "SYSTEM CPU PROCESSES", `<div style="display: grid; grid-template-columns: 300px 1fr; gap: 40px; align-items: center;"><div class="multi-donut-wrapper"><svg width="240" height="240" style="transform: rotate(-90deg); overflow:visible;">${svgC}</svg><div class="multi-donut-hole"><span style="font-size:24px; font-weight:800; color:var(--ink);"><span class="animated-counter" data-target="${tPct.toFixed(0)}">0</span>%</span><div style="font-size:12px; font-weight:700; color:var(--ink-muted);">CPU LOAD</div></div></div><div class="legend-container">${leg}</div></div>`, true, mode);
+    } else {
+      let svgC = `<circle cx="60" cy="60" r="40" fill="none" stroke="var(--border)" stroke-width="14" opacity="0.3"></circle>`, curD = 0;
+      procs.forEach((p,i) => { let c = 2*Math.PI*40, off = c - (p.pct/100)*c; if(p.pct>0) svgC += `<circle cx="60" cy="60" r="40" fill="none" stroke="${cList[i]}" stroke-width="14" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transform-origin:center; transform:rotate(${curD}deg);"></circle>`; curD += (p.pct/100*360); leg += `<div class="legend-item"><div class="legend-color" style="background:${cList[i]}"></div><span>${p.name} (${p.pct.toFixed(1)}%)</span></div>`; });
+      html += wrapCard(prefix+"cpu", "SYSTEM CPU PROCESSES", `<div style="display:flex; align-items:center; gap:20px;"><svg width="120" height="120" style="transform:rotate(-90deg);">${svgC}</svg><div class="legend-container">${leg}</div></div>`, false, mode);
+    }
+  }
+
+  // 8. STORAGE
+  let sSec = parseSection(rawText, "show system storage"), sH = "";
+  let sRad = mode === 'single' ? 46 : 36, sSw = mode === 'single' ? 8 : 6, sSz = mode === 'single' ? 100 : 80;
+  if(sSec) sSec.split('\n').forEach(l => { let t=l.trim(); if(t.endsWith("/var")||t.endsWith("/tmp")) { let p=t.split(/\s+/); if(p.length>=5) {
+      let pct = parseInt(p[p.length-2]), c = 2*Math.PI*sRad, off = c - (pct/100)*c, col = pct>80 ? 'var(--red)' : 'var(--purple)';
+      sH += `<div class="pie-wrapper"><div class="pie-title">${t.includes("/var")?"/var Storage":"/tmp Cache"}</div><div style="font-size:12px; color:var(--ink-muted); margin-bottom:12px;">Total Space: <strong>${p[1]}</strong></div><div style="position:relative; width:${sSz}px; height:${sSz}px; margin-bottom:12px;"><svg width="${sSz}" height="${sSz}" style="transform: rotate(-90deg);"><circle cx="${sSz/2}" cy="${sSz/2}" r="${sRad}" fill="none" stroke="var(--border)" stroke-width="${sSw}"></circle><circle cx="${sSz/2}" cy="${sSz/2}" r="${sRad}" fill="none" stroke="${col}" stroke-width="${sSw}" stroke-dasharray="${c}" stroke-dashoffset="${off}"></circle></svg><div style="position:absolute; top:0; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:16px; font-weight:700;"><span class="animated-counter" data-target="${pct}">0</span>%</div></div><div style="font-size:12px; font-family:var(--mono); color:${col}; background:var(--surface-hover); padding:4px 10px; border-radius:6px; border:1px solid var(--border);">Free: <strong>${p[3]}</strong></div></div>`;
+  } }});
+  html += wrapCard(prefix+"storage", "DEVICE STORAGE", `<div class="storage-grid">${sH}</div>`, true, mode);
+
+  // 9. KRT
+  let krt = parseSection(rawText, "show krt queue"), kStuck = false;
+  if (krt) krt.split('\n').forEach(l => { let m = l.match(/(\d+)\s+queued/i); if (m && parseInt(m[1])>0) kStuck=true; });
+  parsedMetrics[side].krtStuck = kStuck;
+  let krtHtml = !kStuck ? `<div class="success-banner" style="margin-top:10px;"><div class="pulse-ring"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div><div><div class="sb-text">KRT QUEUE IS CLEAR</div><div class="sb-subtext">0 Routes stuck. Forwarding plane is optimally synced.</div></div></div>` : `<div class="status-pill status-err" style="width:100%; text-align:center; padding:12px; margin-bottom:12px;">ROUTES STUCK IN KRT INTERFACE BACKLOGS DETECTED</div>`;
+  html += wrapCard(prefix+"krt", "KRT QUEUE STATUS", krtHtml, true, mode);
+
+  // 10. POWER
+  let pSec = parseSection(rawText, "show chassis power"), pHtml = "";
+  if(pSec) {
+    let oPem = 0; pSec.split('\n').forEach(l => { if(l.includes("State:") && l.toLowerCase().includes("online")) oPem++; });
+    let cM = pSec.match(/Total system capacity:\s*(\d+)\s*W/i), rM = pSec.match(/Total remaining power:\s*(\d+)\s*W/i);
+    if(cM) {
+      let cap=parseInt(cM[1]), rem=rM?parseInt(rM[1]):0, pct=((cap-rem)/cap)*100;
+      pHtml += `<div class="metric-row"><span>Chassis Power SuppNodes</span><span class="status-pill status-ok">${oPem} PEMs ONLINE</span></div><div class="metric-row"><span>Total System Capacity</span><span class="val-badge">${cap} W</span></div><div class="metric-row"><span>Overall Power Load</span><div style="display:flex;align-items:center;"><div class="data-bar-bg" style="width:80px;"><div class="data-bar-fill" data-width="${pct}%"></div></div><span class="val-badge"><span class="animated-counter" data-target="${cap-rem}">0</span> W Alloc.</span><span class="status-pill status-ok">${rem} W Free</span></div></div>`;
+      ['Zone 0', 'Zone 1'].forEach((z) => {
+        let zM = pSec.match(new RegExp(`${z}:[\\s\\S]*?Capacity:\\s*(\\d+)\\s*W[\\s\\S]*?Allocated power:\\s*(\\d+)\\s*W\\s*\\((\\d+)\\s*W\\s*remaining\\)`, 'i'));
+        if(zM) pHtml += `<div class="metric-row" style="margin-top:10px; border-top:1px solid var(--border); padding-top:10px;"><span><strong>${z} Load</strong></span><div style="display:flex; align-items:center; gap:10px;"><div class="data-bar-bg" style="width:60px;"><div class="data-bar-fill" data-width="${zM[1]>0?(zM[2]/zM[1])*100:0}%"></div></div><span class="val-badge"><span class="animated-counter" data-target="${zM[2]}">0</span> W Alloc.</span><span class="status-pill status-ok">${zM[3]} W Free</span></div></div>`;
+      });
+    }
+  }
+  html += wrapCard(prefix+"power", "CHASSIS POWER PROVISIONING & BUDGETING", pHtml, false, mode);
+
+  // 11. FPC
+  let fSum = parseSection(rawText, "show chassis fpc"), fOut = "";
+  let fDtl = parseSection(rawText, "show chassis fpc details") || parseSection(rawText, "show chassis fpc detail");
+  if(fSum) {
+    fSum.split('\n').forEach(fl => {
+      let lT = fl.trim().split(/\s+/);
+      if(lT.length >= 2 && /^\d+$/.test(lT[0])) {
+        let sN = lT[0], st = lT[1]; if (st.toLowerCase().includes("empty")) return;
+        let c15 = (lT.length >= 10 && !isNaN(parseInt(lT[7]))) ? parseInt(lT[7]) : "N/A";
+        let cpuHtml = (c15 !== "N/A") ? `<div style="display:flex; align-items:center;"><div class="data-bar-bg" style="width:80px;"><div class="data-bar-fill" data-width="${c15}%"></div></div><span class="val-badge"><span class="animated-counter" data-target="${c15}">0</span>%</span></div>` : `<span class="val-badge" style="color:var(--ink-muted); background:transparent; border:1px dashed var(--border);">Not Available</span>`;
+        let sT = "N/A", uL = "N/A";
+        if (fDtl) { let dM = new RegExp(`Slot\\s+${sN}\\s+information:`, "i").exec(fDtl); if (dM) { let dB = fDtl.substring(dM.index, fDtl.indexOf(`Slot `, dM.index + 10)!==-1 ? fDtl.indexOf(`Slot `, dM.index + 10) : undefined); sT = (dB.match(/Start time\s+(.+)\n/i)||[, "N/A"])[1].trim(); uL = (dB.match(/Uptime\s+(.+)\n/i)||[, "N/A"])[1].trim(); } }
+        fOut += `<div style="border:1px solid var(--border); background:var(--surface-solid); padding:18px; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.01); margin-bottom:16px;"><h4 style="color:var(--purple); font-weight:800; margin-bottom:12px; font-size:14px; text-transform:uppercase; border-bottom:2px solid var(--border); padding-bottom:8px;">Slot Card Module ${sN}</h4><div class="metric-row"><span>State</span><span class="status-pill ${st.toLowerCase().includes('online') ? 'status-ok' : 'status-err'}">${st}</span></div><div class="metric-row"><span>Start Time</span><span class="val-badge">${sT}</span></div><div class="metric-row"><span>Uptime</span><span class="val-badge">${uL}</span></div><div class="metric-row"><span>15 Min CPU Utilization</span>${cpuHtml}</div></div>`;
+      }
+    });
+  }
+  html += wrapCard(prefix+"fpc", "FPC Resource Health Map", `<div style="max-height:400px; overflow-y:auto; padding-right:8px;">${fOut}</div>`, false, mode);
+
+  // 12. FABRIC
+  let fbSum = parseSection(rawText, "show chassis fabric summary"), fbPln = parseSection(rawText, "show chassis fabric plane"), fbHtml = "";
+  if (((fbPln && fbPln.toLowerCase().includes("command is not valid")) || (fbSum && fbSum.toLowerCase().includes("command is not valid")))) {
+    fbHtml = `<div class="success-banner purple" style="margin-bottom:24px;"><div class="pulse-ring purple"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div><div><div class="sb-text purple">FABRIC PLANE NOT APPLICABLE</div><div class="sb-subtext">This chassis model does not utilize a switch fabric crossbar.</div></div></div>`;
+  } else {
+    if (fbPln) {
+      let oK = true, aL = [];
+      fbPln.split('\n').forEach(line => { let tl = line.trim(); if (tl.startsWith("PFE") || tl.startsWith("Plane state:")) { let lower = tl.toLowerCase(); if (!(lower.includes("links ok") || lower.includes("active") || lower.includes("spare"))) { oK = false; aL.push(tl); } } });
+      if (oK) { fbHtml += `<div class="success-banner purple" style="margin-bottom:24px;"><div class="pulse-ring purple"><svg class="checkmark-draw" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg></div><div><div class="sb-text purple">ALL THE FABRICS ARE IN GOOD CONDITION</div><div class="sb-subtext">Switch crossbars and interconnect planes optimally synced.</div></div></div>`; } else { fbHtml += `<div class="status-pill status-err" style="width:100%; text-align:center; padding:14px; margin-bottom:12px;">FABRIC PATH DISCREPANCIES DETECTED</div><div class="log-accordion" style="margin-bottom:24px;"><button class="log-toggle" onclick="toggleAccordion(this)"><span>View Fabric Error Logs</span><svg class="chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg></button><div class="log-content"><div class="magical-inner"><pre>${aL.join('\n')}</pre></div></div></div>`; }
+    }
+    if (fbSum) {
+      let sT = `<table><tr><th>Plane Vector</th><th>State</th><th>Uptime Horizon Log</th></tr>`;
+      fbSum.split('\n').forEach(l => { let t = l.trim(); if (/^\d+\s+/.test(t)) { let p = t.split(/\s+/); if(p.length>=2) { let pId = p[0], st = p[1], tL = t.substring(t.indexOf(st)+st.length).trim(), sC = (st.toLowerCase()==="online" || st.toLowerCase()==="spare") ? "status-ok" : "status-err"; sT += `<tr><td><strong>Plane ${pId}</strong></td><td><span class="status-pill ${sC}">${st}</span></td><td><span style="font-family:var(--mono);">${tL}</span></td></tr>`; } } });
+      fbHtml += sT + `</table>`;
+    }
+  }
+  html += wrapCard(prefix+"fabric", "SWITCH FABRIC PLANE CROSSBAR DIAGNOSTICS", fbHtml, true, mode);
+
+  return html;
+}
+
+function generateAdvancedDiffReport() {
+  const dLog = document.getElementById('diffLog');
+  const p = parsedMetrics.pre;
+  const pt = parsedMetrics.post;
+  let html = `<table class="delta-table"><tr><th>Diagnostic Component</th><th>Pre-MW (RSI 1)</th><th>Post-MW (RSI 2)</th><th>Automated Delta Analysis</th></tr>`;
+  let diffCount = 0;
+  
+  const checkDelta = (title, pr, po, conditionBad, textBad, textGood, cardId) => {
+    let style = "", text = "";
+    if (pr === po) {
+      return ""; 
+    } else if (conditionBad) {
+      style = "background-color: var(--red-bg);";
+      text = `<span style="color:var(--red); font-weight:800;">⚠ ${textBad}</span>`;
+      let postCard = document.getElementById(`card-post-${cardId}`);
+      if(postCard) postCard.classList.add('delta-alert');
+    } else {
+      style = "background-color: var(--green-bg);";
+      text = `<span style="color:var(--green); font-weight:700;">✓ ${textGood}</span>`;
+    }
+    diffCount++;
+    return `<tr style="${style}"><td><strong>${title}</strong></td><td>${pr}</td><td>${po}</td><td>${text}</td></tr>`;
+  };
+
+  html += checkDelta("Chassis Alarms", `${p.alarmCount} Active`, `${pt.alarmCount} Active`, pt.alarmCount > p.alarmCount, "New alarms detected in Post-MW state.", "Alarms cleared in Post-MW state.", "guardrails");
+  html += checkDelta("System Core Dumps", `${p.coreCount} Dump(s)`, `${pt.coreCount} Dump(s)`, pt.coreCount > p.coreCount, "New core dump detected in Post-MW.", "Core dump cleared from Post-MW.", "guardrails");
+  html += checkDelta("KRT Queue State", p.krtStuck?"Stuck":"Clear", pt.krtStuck?"Stuck":"Clear", pt.krtStuck && !p.krtStuck, "Routes stuck post-MW.", "KRT cleared post-MW.", "krt");
+  
+  if (p.bgp !== undefined || pt.bgp !== undefined) html += checkDelta("BGP Established Peers", p.bgp||0, pt.bgp||0, (pt.bgp||0) < (p.bgp||0), "BGP peer(s) missing from Post-MW.", "New BGP peer(s) established.", "routing");
+  if (p.ospf !== undefined || pt.ospf !== undefined) html += checkDelta("OSPF Full Adjacencies", p.ospf||0, pt.ospf||0, (pt.ospf||0) < (p.ospf||0), "OSPF neighbor(s) missing from Post-MW.", "New OSPF neighbor(s).", "routing");
+  if (p.isis !== undefined || pt.isis !== undefined) html += checkDelta("IS-IS Up Adjacencies", p.isis||0, pt.isis||0, (pt.isis||0) < (p.isis||0), "IS-IS neighbor(s) missing from Post-MW.", "New IS-IS neighbor(s).", "routing");
+  if (p.optics !== undefined || pt.optics !== undefined) html += checkDelta("Optical Rx Warnings", p.optics||0, pt.optics||0, (pt.optics||0) > (p.optics||0), "New critical Rx optics threshold detected.", "Optics threshold improved.", "optics");
+
+  let licPre = p.licenseIds || [];
+  let licPost = pt.licenseIds || [];
+  licPre.forEach(id => {
+    if (!licPost.includes(id)) {
+      html += checkDelta(`Installed License Identifier`, id, "Missing", true, `License identifier ${id} is missing in Post-MW!`, ``, "licenses");
+    }
+  });
+  licPost.forEach(id => {
+    if (!licPre.includes(id)) {
+      html += checkDelta(`Installed License Identifier`, "Not Present", id, false, ``, `New license identifier ${id} installed in Post-MW.`, "licenses");
+    }
+  });
+
+  let intfPre = p.interfaces || [];
+  let intfPost = pt.interfaces || [];
+  
+  intfPost.forEach(poInt => {
+    let prInt = intfPre.find(i => i.name === poInt.name);
+    if (prInt) {
+      if (prInt.admin !== poInt.admin && prInt.admin !== "N/A" && poInt.admin !== "N/A") {
+        html += checkDelta(`Interface ${poInt.name} Admin`, prInt.admin, poInt.admin, poInt.admin.toLowerCase() === 'down', `Interface Admin state went ${poInt.admin}.`, `Interface Admin state went ${poInt.admin}.`, "interfaces");
+      }
+      if (prInt.state !== poInt.state && prInt.state !== "N/A" && poInt.state !== "N/A") {
+        html += checkDelta(`Interface ${poInt.name} Link`, prInt.state, poInt.state, poInt.state.toLowerCase() === 'down', `Interface Link went ${poInt.state}.`, `Interface Link went ${poInt.state}.`, "interfaces");
+      }
+      if (prInt.flap !== poInt.flap && prInt.flap !== "N/A" && poInt.flap !== "N/A") {
+        html += checkDelta(`Interface ${poInt.name} Flap Event`, prInt.flap, poInt.flap, true, `New interface flap registered during MW.`, ``, "interfaces");
+      }
+    } else {
+      html += checkDelta(`Interface ${poInt.name}`, "Missing", poInt.state, false, ``, `New interface detected.`, "interfaces");
+    }
+  });
+
+  intfPre.forEach(prInt => {
+    if (!intfPost.find(i => i.name === prInt.name)) {
+      html += checkDelta(`Interface ${prInt.name}`, prInt.state, "Missing", true, `Interface missing Post-MW.`, ``, "interfaces");
+    }
+  });
+
+  if (diffCount === 0) {
+    html += `<tr><td colspan="4" style="text-align:center; color:var(--green); font-weight:700; padding:20px;">✓ All validated logical and operational parameters match exactly. No degradation detected.</td></tr>`;
+  }
+  
+  html += `</table>`;
+  dLog.innerHTML = html;
+  document.getElementById('diffSummary').style.display = 'block';
+}
+
+function runAnalysis() {
+  if (!filesData.pre) { alert("Please upload Pre-MW RSI 1 to run analysis."); return; }
+  
+  document.getElementById('uploadView').style.display = 'none';
+  const loader = document.getElementById('loader'), bar = document.getElementById('loadBar');
+  loader.style.display = 'block'; bar.style.width = '0%';
+  setTimeout(() => { bar.style.width = '70%'; }, 200);
+  
+  setTimeout(() => {
+    loader.style.display = 'none';
+    document.getElementById('reportContainer').style.display = 'flex';
+    document.getElementById('resetBtn').style.display = 'inline-flex';
+    document.getElementById('exportBtn').style.display = 'inline-flex';
+
+    const layout = document.getElementById('dynamicLayout');
+
+    if (filesData.post) {
+      layout.className = 'dashboard-dual';
+      layout.innerHTML = `
+        <div class="split-view-container">
+          <div><div class="col-header pre">PRE-MAINTENANCE WINDOW</div><div id="dashPre" style="display:flex; flex-direction:column; gap:24px;"></div></div>
+          <div><div class="col-header post">POST-MAINTENANCE WINDOW</div><div id="dashPost" style="display:flex; flex-direction:column; gap:24px;"></div></div>
+        </div>`;
+      
+      document.getElementById('dashPre').innerHTML = generateDashboardHTML(filesData.pre, document.getElementById('textRoutingPre').value, document.getElementById('textOpticsPre').value, 'dual', 'pre');
+      document.getElementById('dashPost').innerHTML = generateDashboardHTML(filesData.post, document.getElementById('textRoutingPost').value, document.getElementById('textOpticsPost').value, 'dual', 'post');
+      generateAdvancedDiffReport();
+    } else {
+      layout.className = 'dashboard-single';
+      document.getElementById('diffSummary').style.display = 'none';
+      layout.innerHTML = generateDashboardHTML(filesData.pre, document.getElementById('textRoutingPre').value, document.getElementById('textOpticsPre').value, 'single', 'pre');
+    }
+    
+    triggerCounters();
+  }, 1000);
+}
+
+function exportToPDF() {
+  document.querySelectorAll('.log-toggle').forEach(el => el.classList.add('active'));
+  document.querySelectorAll('.log-content').forEach(el => el.classList.add('open'));
+  
+  setTimeout(() => {
+    html2pdf().set({
+      margin: 0.2, filename: 'RSI_Analysis_Report.pdf', image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, logging: false }, jsPDF: { unit: 'in', format: 'a3', orientation: 'landscape' }
+    }).from(document.getElementById('reportContainer')).save().then(() => {
+      document.querySelectorAll('.log-toggle').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.log-content').forEach(el => el.classList.remove('open'));
+    });
+  }, 300);
+}
+</script>
+</body>
+</html>
